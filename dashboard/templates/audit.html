@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Change log - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>{{ child.name }}: who changed what</h1>
+<p><a href="{{ '/child' if account.role == 'child_view' else '/children/' ~ child.id }}">&larr; Back</a></p>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Who</th><th>What</th>{% if account.role != "child_view" %}<th>From IP</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td class="small">{{ r.ts|dt }}</td><td>{{ r.by }}</td><td>{{ r.summary }}</td>
+          {% if account.role != "child_view" %}<td class="small mono">{{ r.ip }}</td>{% endif %}</tr>
+    {% else %}<tr><td colspan="4" class="muted">Nothing yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if account.role != "child_view" %}<p class="small muted">Old and new values of every rule change are stored and available through the API (<span class="mono">/api/v1/parent/children/&hellip;/audit</span>).</p>{% endif %}
+</section>
+{% endblock %}

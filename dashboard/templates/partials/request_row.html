@@ -1,0 +1,25 @@
+<tr id="req-{{ r.id }}">
+  <td class="small">{{ r.created_at|dt }}</td>
+  <td>{% if r.kind == "more_time" %}More time ({{ (r.requested_seconds // 60) or 15 }} min){% else %}Unblock <strong>{{ r.subject }}</strong>{% endif %}</td>
+  <td>
+    {% if r.status == "pending" %}
+    <form method="post" action="/requests/{{ r.id }}/decision" hx-post="/requests/{{ r.id }}/decision" hx-target="#req-{{ r.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="reply-{{ r.id }}" class="small">Reply (the child sees it)</label>
+      <input id="reply-{{ r.id }}" type="text" name="reply" maxlength="200">
+      {% if r.kind == "more_time" %}
+      <label for="min-{{ r.id }}" class="small">Minutes to give</label>
+      <input id="min-{{ r.id }}" type="number" name="minutes" min="1" max="240" value="{{ (r.requested_seconds // 60) or 15 }}">
+      {% endif %}
+      <div class="actions">
+        <button type="submit" name="decision" value="approve">Approve</button>
+        <button type="submit" name="decision" value="deny" class="secondary">Deny</button>
+      </div>
+    </form>
+    {% else %}
+    <span class="badge {{ 'ok' if r.status == 'approved' else 'bad' }}">{{ r.status }}</span>
+    <span class="small muted">by {{ r.decided_by }} {{ r.decided_at|dt }}</span>
+    {% if r.reply %}<div class="small">"{{ r.reply }}"</div>{% endif %}
+    {% endif %}
+  </td>
+</tr>

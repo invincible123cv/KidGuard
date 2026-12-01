@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Family - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>Your family</h1>
+{% if not cards %}<p class="card">No children yet. Add one below, then create a pairing code to connect their computer.</p>{% endif %}
+<div class="grid two">
+{% for c in cards %}
+  <section class="card" aria-labelledby="c-{{ c.child.id }}">
+    <h2 id="c-{{ c.child.id }}"><a href="/children/{{ c.child.id }}">{{ c.child.name }}</a>{% if c.child.age %} <span class="muted small">age {{ c.child.age }}</span>{% endif %}</h2>
+    <p>{{ c.devices|length }} computer{{ "" if c.devices|length == 1 else "s" }}
+       {% if c.devices %}&middot; used today: <strong>{{ c.used|duration }}</strong>{% endif %}</p>
+    {% if c.pending %}<p><span class="badge warn">{{ c.pending }} request{{ "" if c.pending == 1 else "s" }} waiting</span></p>{% endif %}
+    <div class="actions">
+      <a class="button" href="/children/{{ c.child.id }}">Open</a>
+      <a class="button secondary" href="/children/{{ c.child.id }}/reports">Reports</a>
+    </div>
+  </section>
+{% endfor %}
+</div>
+<section class="card">
+  <h2>Add a child</h2>
+  <form method="post" action="/children">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="name">Name</label>
+    <input id="name" name="name" type="text" maxlength="60" required>
+    <label for="age">Age <span class="muted small">(optional, 3-17)</span></label>
+    <input id="age" name="age" type="number" min="3" max="17">
+    <p class="small muted">New children start with a safe default rule set that you can change. Only a name and age are stored.</p>
+    <p><button type="submit">Add child</button></p>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,32 @@
+# secrets / generated
+certs/
+*.pem
+*.key
+*.pfx
+*.db
+*.db-wal
+*.db-shm
+.env
+*.log
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv*/
+.pytest_cache/
+*.egg-info/
+
+# build output
+dist/
+build/
+*.spec.bak
+
+# editor / os
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+.secrets/
+server/data/

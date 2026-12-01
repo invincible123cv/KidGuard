@@ -1,0 +1,21 @@
+# 20 education domains that must NEVER be blocked (false-positive check)
+khanacademy.org
+wikipedia.org
+wikimedia.org
+duolingo.com
+coursera.org
+edx.org
+udemy.com
+scratch.mit.edu
+code.org
+codecademy.com
+britannica.com
+nationalgeographic.com
+kids.nationalgeographic.com
+nasa.gov
+pbskids.org
+brainpop.com
+mathsisfun.com
+ixl.com
+quizlet.com
+ted.com

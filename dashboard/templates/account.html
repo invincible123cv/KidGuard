@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Account - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>Your account</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<section class="card">
+  <h2>Two-factor sign-in (optional)</h2>
+  <p>Status: <span class="badge {{ 'ok' if account.totp_enabled else '' }}">{{ "on" if account.totp_enabled else "off" }}</span></p>
+  {% if setup %}
+    <p>Add this secret to an authenticator app, then type the 6-digit code to switch it on.</p>
+    <p class="mono">{{ setup.secret }}</p>
+    <p class="small muted mono">{{ setup.uri }}</p>
+    <form method="post" action="/account/totp/enable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="code">6-digit code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" maxlength="10" autocomplete="one-time-code" required>
+      <p><button type="submit">Turn on</button></p>
+    </form>
+  {% elif account.totp_enabled %}
+    <form method="post" action="/account/totp/disable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="code">Current 6-digit code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" maxlength="10" required>
+      <p><button class="danger" type="submit">Turn off</button></p>
+    </form>
+  {% else %}
+    <form method="post" action="/account/totp/setup">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Set up</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

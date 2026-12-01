@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{{ child.name }} - OpenGuard Kids{% endblock %}
+{% macro qa(cmd, minutes, label, style="secondary") %}
+<form method="post" action="/children/{{ child.id }}/commands" hx-post="/children/{{ child.id }}/commands" hx-target="#flash" hx-swap="innerHTML">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="cmd" value="{{ cmd }}">
+  {% if minutes %}<input type="hidden" name="minutes" value="{{ minutes }}">{% endif %}
+  <button type="submit" class="{{ style }}">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+<h1>{{ child.name }}{% if child.age %} <span class="muted small">age {{ child.age }}</span>{% endif %}</h1>
+<nav class="actions" aria-label="{{ child.name }} sections">
+  <a class="button secondary" href="/children/{{ child.id }}/policy">Rules</a>
+  <a class="button secondary" href="/children/{{ child.id }}/reports">Reports</a>
+  <a class="button secondary" href="/children/{{ child.id }}/requests">Requests</a>
+  <a class="button secondary" href="/children/{{ child.id }}/audit">Change log</a>
+  <a class="button secondary" href="/children/{{ child.id }}/as-child">What {{ child.name }} sees</a>
+</nav>
+
+<section class="card" aria-labelledby="qa-title">
+  <h2 id="qa-title">Quick actions</h2>
+  <p class="small muted">Reaches an online computer in about 5 seconds. Everything here is written to the change log, which {{ child.name }} can read.</p>
+  <div class="actions">
+    {{ qa("lock", None, "Lock now", "danger") }}
+    {{ qa("unlock", None, "Unlock") }}
+    {{ qa("add_minutes", 15, "+15 min") }}
+    {{ qa("add_minutes", 30, "+30 min") }}
+    {{ qa("pause", 120, "Pause controls for 2 hours") }}
+    {{ qa("resume", None, "Resume rules") }}
+  </div>
+</section>
+
+{% if pending %}
+<section class="card" aria-labelledby="req-title">
+  <h2 id="req-title">Waiting for your answer</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Request</th><th>Answer</th></tr></thead>
+    <tbody>{% for r in pending %}{% include "partials/request_row.html" %}{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="dev-title">
+  <h2 id="dev-title">Computers</h2>
+  {% if devices %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Computer</th><th>State</th><th>Used today</th><th>Left</th><th>Last contact</th><th>Rules</th><th></th></tr></thead>
+    <tbody>
+    {% for d in devices %}
+      <tr>
+        <td>{{ d.hostname }}<div class="small muted">{{ d.os }} &middot; agent {{ d.agent_version }}</div></td>
+        <td><span class="badge {{ 'ok' if d.last_state == 'ok' else 'warn' }}">{{ d.last_state or "not seen yet" }}</span>
+            {% if d.clock_suspect %}<span class="badge bad">clock changed?</span>{% endif %}</td>
+        <td>{{ d.last_used_seconds|duration if d.last_used_seconds is not none else "-" }}</td>
+        <td>{{ d.last_remaining_seconds|duration if d.last_remaining_seconds is not none else "-" }}</td>
+        <td class="small">{{ d.last_seen_at|dt }}</td>
+        <td>v{{ d.last_policy_version }}{% if policy and d.last_policy_version != policy.version %} <span class="badge warn">update pending (v{{ policy.version }})</span>{% endif %}</td>
+        <td>
+          <form method="post" action="/devices/{{ d.id }}/revoke">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="secondary" data-confirm="Remove this computer? The rules stop working there.">Remove</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>No computer connected yet.</p>{% endif %}
+  <form method="post" action="/children/{{ child.id }}/pairing">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Create pairing code</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="today-title">
+  <h2 id="today-title">Last 7 days</h2>
+  {% from "partials/charts.html" import bars %}
+  {{ bars(report.per_day, "day", "Screen time") }}
+  <p class="small muted">Today: {{ report.today_seconds|duration }} &middot; 7 days: {{ report.total_seconds|duration }}</p>
+</section>
+
+<section class="card" aria-labelledby="lat-title">
+  <h2 id="lat-title">How fast commands arrive</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Action</th><th>Sent after</th><th>Confirmed after</th></tr></thead>
+    <tbody>
+    {% for c in latency %}
+      <tr><td class="small">{{ c.issued_at|dt }}</td><td>{{ c.cmd }}{% if c.minutes %} {{ c.minutes }} min{% endif %}</td>
+          <td>{{ c.sent_after ~ " s" if c.sent_after is not none else "waiting" }}</td>
+          <td>{{ c.acked_after ~ " s" if c.acked_after is not none else "waiting" }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No commands yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card" aria-labelledby="login-title">
+  <h2 id="login-title">{{ child.name }}'s own login (read-only)</h2>
+  <p class="small muted">Lets {{ child.name }} see exactly what you see, plus every rule change. They cannot change anything.</p>
+  <form method="post" action="/children/{{ child.id }}/child-login">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="cl-login">Login name</label>
+    <input id="cl-login" name="login" type="text" pattern="[A-Za-z0-9_.\-]+" minlength="3" maxlength="60" required>
+    <label for="cl-pw">Password (10+ characters)</label>
+    <input id="cl-pw" name="password" type="password" minlength="10" autocomplete="new-password" required>
+    <p><button type="submit" class="secondary">Create login</button></p>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="del-title">
+  <h2 id="del-title">Delete all my child's data</h2>
+  <p>Erases usage, apps, websites, requests and command history for {{ child.name }} on this server, and tells the computer to clear its own cache. Your rules stay.</p>
+  <form method="post" action="/children/{{ child.id }}/delete-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="confirm">Type <strong>{{ child.name }}</strong> to confirm</label>
+    <input id="confirm" name="confirm" type="text" autocomplete="off" required>
+    <p><button type="submit" class="danger">Delete all data</button></p>
+  </form>
+</section>
+{% endblock %}

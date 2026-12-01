@@ -1,0 +1,38 @@
+# Well-known DNS-over-HTTPS / DNS-over-TLS endpoints. The DNS proxy answers NXDOMAIN for these names so that
+# applications cannot learn the address of a public encrypted resolver through the system resolver.
+# Hard-coded IP addresses are NOT covered (see docs/netreport/M3_bypass_analysis.md).
+dns.google
+dns.google.com
+dns64.dns.google
+cloudflare-dns.com
+one.one.one.one
+1dot1dot1dot1.cloudflare-dns.com
+mozilla.cloudflare-dns.com
+chrome.cloudflare-dns.com
+security.cloudflare-dns.com
+family.cloudflare-dns.com
+dns.quad9.net
+dns9.quad9.net
+dns10.quad9.net
+dns11.quad9.net
+dns.adguard.com
+dns.adguard-dns.com
+dns-family.adguard.com
+doh.opendns.com
+dns.opendns.com
+doh.familyshield.opendns.com
+dns.nextdns.io
+doh.cleanbrowsing.org
+dns.sb
+doh.dns.sb
+doh.libredns.gr
+dns.switch.ch
+doh.applied-privacy.net
+dns.alidns.com
+doh.pub
+dns.twnic.tw
+dns.digitale-gesellschaft.ch
+doh.mullvad.net
+dns.mullvad.net
+doh.li
+public.dns.iij.jp

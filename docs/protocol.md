@@ -1,0 +1,340 @@
+# OpenGuard Kids – Protocol & Schema Contract (v1.0)
+
+This document is the **contract between the agent (Student A) and the server (Student B)**.
+If code and this document disagree, this document wins; change it first, then the code.
+Golden test vectors for signing live in `tests/vectors/signing_vectors.json`
+and **both** test suites verify them.
+
+---------------------------------------------------------------------------
+
+## 0. Conventions
+
+| Topic | Rule |
+|---|---|
+| Transport | HTTPS only (self-signed cert in the lab, pinned by the agent). WebSocket = `wss://`. |
+| Base paths | Agent API: `/api/v1/...`. Parent REST API: `/api/v1/parent/...`. HTML dashboard: `/`. |
+| Time | UTC, RFC 3339, second precision: `2026-11-27T09:00:00Z`. Never local time on the wire. |
+| IDs | UUID v4 strings (`child_id`, `device_id`, `command id`, `batch_id`). Never sequential integers on the wire (anti-IDOR, defence in depth). |
+| JSON | UTF-8. **Policy and command objects contain no floats** (integers, strings, booleans, null, arrays, objects only) so canonicalisation is trivial. |
+| Errors | `{"error": "<machine_code>", "detail": "<human text>"}` with a proper HTTP status. Codes in §10. |
+| Unknown fields | Rejected (HTTP 422) for events, enrollment, heartbeat. Pydantic `extra="forbid"`. |
+| Secrets | Never logged. Pairing codes and refresh tokens are stored **hashed**. Policy keys are stored **AES-GCM encrypted**. |
+
+---------------------------------------------------------------------------
+
+## 1. Policy JSON (server → agent)
+
+One policy per **child**; versioned (`version` is monotonically increasing per child, starts at 1).
+The server stores policy content *without* `hmac`; at serve time it adds `hmac` computed with the
+**per-device policy key** (so two devices of the same child receive different `hmac` values for the same content).
+
+```jsonc
+{
+  "version": 7,
+  "child_id": "c0ffee00-0000-4000-8000-000000000001",
+  "issued_at": "2026-11-27T09:00:00Z",
+  "timezone": "Asia/Ho_Chi_Minh",            // IANA name; schedule/quota day are evaluated in this zone
+  "quota": { "weekday_minutes": 120, "weekend_minutes": 180 },   // 0..1440; Mon-Fri / Sat-Sun
+  "schedule": [ "<48 chars>", ... x7 ],      // index 0 = Monday ... 6 = Sunday; char i = slot i (30 min from 00:00 local);
+                                             // "1" = allowed, "0" = blocked
+  "app_rules": [
+    { "name": "Minecraft",                    // 1..60 chars, shown to the child
+      "sha256": ["<64 hex>", ...],            // 0..20 SHA-256 digests of the executable file (lower-case hex)
+      "exe_names": ["minecraft.exe"],         // 0..10 lower-case file names (secondary match)
+      "action": "block",                      // "block" | "allow"  (allow = explicit exemption, wins over block)
+      "group": "games",                       // optional budget group or null
+      "reason": "Games only at weekends" }    // <=120 chars, may be ""
+  ],
+  "app_budgets": [ { "group": "games", "minutes": 45 } ],          // optional per-group daily budgets
+  "domain_rules": [ { "domain": "example.com", "action": "block", "reason": "" } ],   // matches domain + ALL subdomains
+  "categories": {                              // category -> "allow" | "block"  (6 fixed categories)
+    "education": "allow", "entertainment": "allow", "social": "block",
+    "games": "block", "age_inappropriate": "block", "uncategorised": "allow" },
+  "exempt_domains": ["windowsupdate.com"],     // never blocked, never logged (added to the agent's built-in list)
+  "safesearch": true,
+  "block_doh": true,
+  "offline_expiry_days": 14,                   // 1..60, see §9
+  "set_by": "Demo Parent"                      // display name of the parent who last changed the rules (shown to child)
+}
+// + "hmac": "<hex>"   (added by server per device)
+```
+
+### Evaluation order (DNS)
+1. **Exempt list** (built-in `data/exempt_domains.txt` ∪ `exempt_domains` ∪ the server host) → allow, *not logged*.
+2. `domain_rules`: all rules whose domain equals the name or is a parent of it. **Longest (most specific) domain wins**; on a tie `allow` wins over `block`.
+3. Category lookup in `data/categories.csv` (longest suffix match) → `categories[cat]`.
+4. Default → allow.
+
+### Evaluation order (apps)
+For every new process of a managed user: SHA-256 of the executable (cached by path+mtime+size).
+1. Any matching `allow` rule (hash **or** exe name) → allowed.
+2. Any matching `block` rule (hash **or** exe name) → blocked: process terminated, window shown (app, reason, who set the rule).
+3. Group budget exhausted → blocked (reason "daily budget for <group> used up").
+
+### Canonical form and signature
+```
+canonical(obj)  = json.dumps(obj_without_hmac, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+hmac            = HMAC_SHA256(policy_key_bytes, canonical(obj).encode("utf-8")).hexdigest()   # lower-case hex
+```
+Compare with `hmac.compare_digest`. `policy_key` = 32 random bytes generated by the server per device at enrollment,
+returned once (base64) in the enrollment response, stored by the agent protected by DPAPI + AES-GCM.
+**Test vectors:** `tests/vectors/signing_vectors.json`.
+
+### Agent rules for policies
+* Reject (and keep the previous good policy) if: bad HMAC, wrong `child_id`, `version` lower than the stored one, schema invalid.
+* Equal version with a valid HMAC is accepted (idempotent).
+
+---------------------------------------------------------------------------
+
+## 2. Event schema (agent → server)
+
+**Exactly seven fields. Anything else is rejected** (agent-side in `events.py`, server-side by Pydantic `extra="forbid"`).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `ts` | string | RFC 3339 UTC, time the event happened (agent's *trusted* clock) |
+| `device_id` | string | UUID of the reporting device |
+| `child_id` | string | UUID of the child |
+| `type` | string | one of the allowed types below |
+| `subject` | string ≤120 | what the event is about (see table). **Never a full URL, path, query string or window title.** |
+| `duration_sec` | int ≥0 | seconds (0 if not applicable) |
+| `policy_id` | int ≥0 | `version` of the policy in force (0 = none/local mode) |
+
+### Allowed types
+
+| type | subject | duration_sec |
+|---|---|---|
+| `app_start` | application display name (not the path) | 0 |
+| `app_stop` | application display name | seconds the process ran |
+| `domain_query` | **registrable host name only** as queried (e.g. `www.wikipedia.org`), de-duplicated per 60 s | 0 |
+| `blocked_app` | app name (rule name) | 0 |
+| `blocked_domain` | host name | 0 |
+| `quota_warning` | minutes left as string: `"10"`, `"5"`, `"1"`; `"schedule:10"` etc. for schedule warnings | 0 |
+| `locked` | reason: `quota` \| `schedule` \| `parent` \| `app_budget:<group>` | seconds locked is not tracked → 0 |
+| `unlock_request` | `more_time` or `domain:<host>` | requested seconds for `more_time`, else 0 |
+| `override_granted` | `add_minutes:15` \| `unlock` \| `pause:120` \| `resume` | granted seconds |
+
+**Documented extension (not in the assignment list, needed to record tamper/lifecycle facts honestly):**
+
+| type | subject | duration_sec |
+|---|---|---|
+| `tamper` | `clock_backward` \| `clock_forward` \| `server_time_mismatch` \| `dns_changed` \| `tray_missing` \| `policy_rejected` \| `service_killed` | magnitude in seconds (0 if n/a) |
+| `agent_state` | `start` \| `stop` \| `uninstall` \| `unenrolled` \| `offline_expired` \| `offline_recovered` | 0 |
+
+Subject validation (both sides): no `://`, no `/`, no `?`, no whitespace control chars; ≤120 chars.
+
+### Batch upload
+```
+POST /api/v1/events
+Authorization: Bearer <access_token>
+Idempotency-Key: <batch_id>          # UUID, same value as body.batch_id
+{ "batch_id": "<uuid>", "events": [ {7 fields}, ... ] }      # 1..500 events
+→ 200 { "accepted": 12, "duplicate": false }
+→ 200 { "accepted": 0,  "duplicate": true }                  # batch_id already processed: nothing is counted twice
+```
+The agent assigns a `batch_id` **once**, persists it with the outbox rows, and re-sends the identical batch until it gets a 200.
+The server checks `event.device_id` equals the authenticated device and `child_id` equals the device's child (else 422 `identity_mismatch`).
+
+---------------------------------------------------------------------------
+
+## 3. Enrollment (the recorded parental-consent point)
+
+1. Parent (logged in, CSRF-protected) calls *Create pairing code* for a child → server returns an **8-character code**
+   from the alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0/O/1/I), valid **10 minutes**, single use. Only a hash is stored.
+   The pairing page also shows the **server certificate SHA-256 fingerprint** (the pin).
+2. The agent installer receives `-Server https://host:8443 -Code ABCD2345 -ServerPin sha256:<hex>`.
+
+```
+POST /api/v1/enroll                    (no auth, rate-limited per IP)
+{ "code": "ABCD2345", "fingerprint": "<sha256 hex of machine id + hostname>", "hostname": "LAPTOP-01",
+  "os": "Windows 11 23H2", "agent_version": "1.0.0" }
+→ 200 { "device_id": "<uuid>", "child_id": "<uuid>", "child_name": "Minh",
+        "access_token": "og1....", "access_expires_in": 900,
+        "refresh_token": "<opaque 43 chars>",
+        "policy_key": "<base64 32 bytes>",
+        "server_time": "2026-11-27T09:00:00Z",
+        "heartbeat_interval": 60,
+        "policy": { ...signed policy... } }
+→ 400 invalid_code | 410 code_expired | 429 rate_limited
+```
+The consent (parent identity, time, IP, child, device) is written to the audit log (`action = "device.enroll"`).
+
+### Tokens
+* **Access token**: `og1.<b64url(JSON{sub,typ:"access",exp,jti})>.<b64url(HMAC_SHA256(server_token_key, payload_b64))>`; 15 minutes; checked on every request **and** the device row must be non-revoked.
+* **Refresh token**: 32 random bytes b64url; stored hashed (SHA-256); **rotated on every use**; reuse of an old refresh token revokes the device’s tokens.
+```
+POST /api/v1/token/refresh { "device_id": "...", "refresh_token": "..." }
+→ 200 { "access_token": "...", "access_expires_in": 900, "refresh_token": "<new>" }
+→ 401 invalid_refresh | 403 device_revoked
+```
+`403 device_revoked` is the **only** signal that makes the agent treat itself as removed (§8). Any other failure = "offline".
+
+---------------------------------------------------------------------------
+
+## 4. Heartbeat, commands, notices
+
+```
+POST /api/v1/heartbeat      Authorization: Bearer <access>
+{ "agent_version": "1.0.0",
+  "policy_version": 7,                       # version the agent currently enforces (0 = none)
+  "state": "ok",                             # ok | locked_quota | locked_schedule | locked_parent | paused | unmanaged | offline_expired
+  "used_seconds_today": 1834,
+  "remaining_seconds": 5366,                 # null if unlimited/unknown
+  "agent_time": "2026-11-27T09:00:00Z",      # agent's trusted clock
+  "clock_suspect": false,
+  "acked_commands": ["<uuid>", ...] }        # commands applied since last heartbeat
+→ 200 { "server_time": "2026-11-27T09:00:01Z",
+        "policy_version": 8,                 # latest; if > agent's, the agent calls GET /policy
+        "commands": [ <command>, ... ],      # pending (un-acked, un-expired) commands
+        "notices":  [ {"id": "<uuid>", "ts": "...", "text": "Parent approved +15 min: ok after homework"} ] }
+```
+Interval: **every 60 s** (`heartbeat_interval`). The server compares `agent_time` vs `server_time`; the agent computes
+its own drift from `server_time` and RTT (monotonic) – see §7.
+
+```
+GET /api/v1/policy            Authorization: Bearer <access>      If-None-Match: "7"
+→ 304 (not modified)          → 200 { signed policy }  with header ETag: "8"
+```
+`GET /api/v1/rule-changes?limit=50` (device auth) → `[{"ts","summary","by"}]`, the child-readable change log (NT5) which the tray shows.
+
+### Command object (signed)
+```jsonc
+{ "id": "<uuid>", "device_id": "<uuid>",
+  "cmd": "lock",              // lock | unlock | add_minutes | pause | resume | policy_changed | wipe_cache | revoke
+  "minutes": null,            // add_minutes: 1..240 ; pause: 1..240 ; else null
+  "until": null,              // reserved
+  "issued_at": "2026-11-27T09:00:00Z",   // dashboard click time (server clock)
+  "expires_at": "2026-11-27T09:05:00Z",  // 5 minutes; agent drops expired commands (replay protection)
+  "sig": "<hex>" }            // HMAC_SHA256(policy_key, canonical(command without sig))
+```
+Agent: verify `sig`, `device_id`, not expired (trusted clock), `id` not already processed (persisted set) → apply → ack.
+Semantics:
+* `lock` – parent lock until `unlock` (state `locked_parent`).
+* `unlock` – clear parent lock (does **not** grant extra time).
+* `add_minutes` – adds `minutes` to today’s bonus pool; if the current slot is schedule-blocked, also opens an override for `minutes` of usage.
+* `pause` – all enforcement (time, apps, DNS blocks) suspended for `minutes`; usage not counted. `resume` ends it early.
+* `policy_changed` – fetch `/policy` now.
+* `wipe_cache` – delete local usage + outbox + rule-change cache (not the policy, not the credentials).
+* `revoke` – like `403 device_revoked` (§8).
+
+### WebSocket (urgent commands, target < 5 s)
+```
+GET wss://host/api/v1/ws       Authorization: Bearer <access>   (header, not query string)
+server → agent : {"type":"command", ...command object..., "sent_at":"<RFC3339>"}
+                 {"type":"notice",  "id":..., "ts":..., "text":...}
+agent  → server: {"type":"ack","id":"<command id>","applied_at":"<RFC3339 agent clock>"}
+                 {"type":"ping"}   →   {"type":"pong","server_time":"..."}
+```
+The agent reconnects with exponential back-off (1 s → 60 s, jitter). The server persists every command (table `command`) with
+`issued_at`, `sent_at`, `acked_at`, `applied_at_agent` → this is the **latency log** for report M4/Phase 5.
+Commands not acked over WS are re-delivered in the next heartbeat response.
+
+---------------------------------------------------------------------------
+
+## 5. Other agent endpoints
+
+```
+POST /api/v1/agent/uninstall-authorize     Authorization: Bearer <access>
+{ "email": "parent@example.com", "password": "...", "totp": null }
+→ 200 { "ok": true }     the parent must own the device; audit "device.uninstall"; device marked revoked
+→ 401 invalid_credentials | 403 not_owner | 429 locked
+```
+The agent then logs `agent_state:uninstall`, flushes the outbox if possible, restores DNS and stops/disables itself.
+
+---------------------------------------------------------------------------
+
+## 6. Parent-side API (summary; Swagger documents the details)
+
+Cookie session (`HttpOnly; Secure; SameSite=Lax`, 12 h, server-side), CSRF token (`X-CSRF-Token` header or hidden form field) on every write.
+Roles: `parent`, `child_view` (read-only), `admin`. **Every query that touches children/devices/events is filtered by owner in a shared query helper.**
+
+`/api/v1/parent/`: `auth/register|login|logout|me`, `children` (CRUD), `children/{id}/pairing-code`, `children/{id}/devices`,
+`devices/{id}` (DELETE = revoke), `children/{id}/policy` (GET/PUT → new version + audit), `children/{id}/commands` (lock/unlock/add_minutes/pause),
+`children/{id}/requests` + `requests/{id}/decision`, `children/{id}/reports/{usage|apps|domains|blocks}`, `children/{id}/audit`,
+`children/{id}/data` (DELETE = delete all data + queue `wipe_cache`), `children/{id}/export.csv`.
+
+Password policy: ≥ 10 chars; Argon2id (scrypt fallback); 5 failed logins → account locked 15 min; per-IP rate limit.
+
+---------------------------------------------------------------------------
+
+## 7. Time synchronisation (report M6)
+
+* The agent measures elapsed time **only** with a monotonic clock. Wall-clock time is read separately and compared.
+* `trusted_now = anchor_wall + (monotonic_now - anchor_monotonic)`. The day key, schedule slot and quota day use `trusted_now`
+  (converted to the policy time zone), **not** the OS clock → moving the clock back/forward cannot reset the day or open a slot.
+* Every tick: `drift = os_wall - trusted_now`. `|drift| > 5 s` ⇒ `tamper` event (`clock_backward` / `clock_forward`), `clock_suspect = true`. Quota is never increased by a jump.
+* Every heartbeat: `drift_server = server_time + rtt/2 - trusted_now`. `|drift_server| > 120 s` ⇒ `tamper:server_time_mismatch` and the trusted clock is **re-anchored to the server time** (server is authoritative; this also repairs legitimate fixes, e.g. a dead CMOS battery).
+* Offline: the trusted clock keeps running; nothing needs the network.
+
+---------------------------------------------------------------------------
+
+## 8. Revocation / removal
+
+`403 device_revoked`, a `revoke` command, or an authorised uninstall ⇒ the agent enters **unenrolled** state: enforcement stops,
+DNS is restored, the tray tells the child “This computer is no longer managed”, local data is wiped. No hidden mode: the child is told.
+
+---------------------------------------------------------------------------
+
+## 9. Offline expiry rule (decision & reasoning – you will be asked in the oral defence)
+
+* **0 – `offline_expiry_days` (default 14)**: the agent is **fail-static**: it keeps enforcing the **last good signed policy**,
+  keeps counting time and queues events in the outbox. Cutting the cable therefore never frees the child.
+* **After `offline_expiry_days` without a *successful* server contact**: the agent becomes **fail-open** – blocks, quota and schedule are
+  suspended, DNS goes back to the original resolvers, **recording stops**, the tray shows a clear notice (`agent_state:offline_expired` is queued).
+  Enforcement resumes automatically on the next successful heartbeat (`offline_recovered`).
+
+Why not fail-closed forever? (1) a child with a broken server would be locked out of homework with nobody able to fix it;
+(2) a control/monitoring tool that nobody can reach any more (server shut down after the course, family moved) must not keep controlling and
+recording a child indefinitely – consent has to be renewable; (3) legally and ethically, silent permanent surveillance is the stalkerware failure mode.
+Why not fail-open immediately? Because switching off Wi-Fi would then defeat all rules. The 14-day window is the compromise; the parent can set 1–60 days.
+Emergency/OS exempt domains are never blocked in any state.
+
+---------------------------------------------------------------------------
+
+## 10. Error codes
+
+`invalid_request` 400/422 · `invalid_code` 400 · `code_expired` 410 · `unauthorized` 401 · `token_expired` 401 · `invalid_refresh` 401 ·
+`invalid_credentials` 401 · `forbidden` 403 · `device_revoked` 403 · `not_owner` 403 · `not_found` 404 ·
+`identity_mismatch` 422 · `rate_limited` 429 · `account_locked` 423 · `csrf_failed` 403 · `server_error` 500.
+Resource ownership failures return **404** (not 403) so existence is not leaked.
+
+---------------------------------------------------------------------------
+
+## 11. Agent local files (for PRIVACY.md / ACL review)
+
+`%ProgramData%\OpenGuardKids\` (ACL: SYSTEM + Administrators full control; **no** access for Users)
+* `agent.db` (SQLite, WAL): `kv`, `usage`, `group_usage`, `outbox`, `rule_changes`, `processed_commands`, `notices`
+* `datakey.bin` (32-byte AES-GCM data key, DPAPI machine-scope protected)
+* `agent.log` (rotating 1 MB x 3; lifecycle and errors only - no browsing data; may name an app that was blocked or could not be stopped)
+* `public\ipc.json` (Users: read-only) – `{ "port": 47653, "token": "<random per service start>" }` – the tray’s only handle on the service.
+
+
+---------------------------------------------------------------------------
+
+## 12. Implementation notes and documented deviations
+
+These are places where the plan was silent or ambiguous; both implementations follow them and the contract tests
+(`tests/integration/test_contract_crosscheck.py`, golden vectors) pin them.
+
+1. **Extension event types.** Besides the nine types in the plan, two are allowed: `tamper` (subjects: `service_killed`,
+   `policy_rejected`, `tray_missing`, `dns_changed`, `clock_backward`, `clock_forward`, `server_time_mismatch`) and `agent_state`
+   (subjects: `start`, `stop`, `uninstall`, `offline_expired`, `offline_recovered`, `unenrolled`). They carry no personal data and exist so a parent can
+   tell the rules are being enforced. The seven-field schema is unchanged.
+2. **Subject grammar per type** is enforced by the server (`schemas_core.Event`): `quota_warning` = `10|5|1` or `schedule:<n>`,
+   `locked` = `quota|schedule|parent|app_budget:<group>`, `override_granted` = `unlock|add_minutes:<n>|pause:<n>|resume`,
+   `unlock_request` = `more_time` or `domain:<bare domain>`; app/domain subjects never contain `/`, `?`, `:` URL parts or paths.
+3. **App-rule semantics.** Evaluation order is allow (by SHA-256 or exe name) -> block -> group budget. An `allow` rule *without* a
+   group is exempt from budgets; an `allow` rule *with* a group is counted against that group's `app_budgets`; `block` is a hard block.
+   `sha256` is a list of lower-case hex digests; `exe_names` is a separate list; `name` is the display name.
+4. **"Grace period"** (plan: warnings 10/5/1 min with 60 s grace) is implemented as the final 60 seconds after the 1-minute warning;
+   abrupt blocks (schedule slot starting, parent lock) lock within one tick (<= 5 s) without a countdown.
+5. **Quota day rollover** uses the policy time zone and the trusted clock; a restart or clock change cannot start a new day.
+6. **`account_locked` (423)** is reserved; the implementation answers a locked login with the same 401 `invalid_credentials` and the same generic message as a wrong
+   password, so lockout state does not reveal whether an account exists (rate-limit 429 responses do carry `Retry-After`).
+7. **Plain HTTP** is refused by the agent unless `OPENGUARD_ALLOW_HTTP=1` is set (development and the integration tests only).
+8. **Tray reports are untrusted.** Idle time, session state and lock state are read by the service itself via the WTS APIs; the tray
+   only displays state and sends requests.
+9. **`wipe_cache`** erases usage, outbox, rule-change log and notices on the agent but keeps credentials, so the device stays
+   enrolled. `revoke` and `403 device_revoked` erase credentials and unenroll.
+10. **Offline rule** (see section 9): fail-static for `offline_expiry_days` (1-60, default 14), then fail-open with a visible notice
+    until the next successful contact; `agent_state:offline_expired` / `offline_recovered` events record this.

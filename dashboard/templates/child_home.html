@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Today I used... - OpenGuard Kids{% endblock %}
+{% from "partials/charts.html" import bars %}
+{% block content %}
+<div class="kid">
+{% if preview %}<p class="badge warn">This is what {{ child.name }} sees.</p> <a href="/children/{{ child.id }}">&larr; Back</a>{% endif %}
+<h1>&#128075; Hi {{ child.name }}! Today I used...</h1>
+
+<div class="grid two">
+  <section class="card">
+    <div class="emoji">&#9200;</div>
+    <div class="big">{{ r.today_seconds|duration }}</div>
+    <p>of computer time today</p>
+  </section>
+  <section class="card">
+    <div class="emoji">&#9203;</div>
+    <div class="big">{% if remaining is not none %}{{ remaining|duration }}{% else %}...{% endif %}</div>
+    <p>{% if remaining is not none %}left for today{% else %}I will tell you when the computer reports in{% endif %}</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>&#127918; My apps this week</h2>
+  <ul>{% for a in r.top_apps[:5] %}<li>{{ a.name }}: {{ a.seconds|duration }}</li>{% else %}<li>Nothing yet.</li>{% endfor %}</ul>
+  <h2>&#127760; My websites this week</h2>
+  <ul>{% for d in r.top_domains[:5] %}<li>{{ d.name }} ({{ d.count }})</li>{% else %}<li>Nothing yet.</li>{% endfor %}</ul>
+  <h2>&#128683; Blocked</h2>
+  <p>{{ today_blocks }} today &middot; {{ r.blocks.total }} this week</p>
+</section>
+
+<section class="card">
+  <h2>&#128197; My last 7 days</h2>
+  {{ bars(r.per_day, "day", "Screen time") }}
+</section>
+
+<section class="card log">
+  <h2>&#128220; Every time a rule was changed</h2>
+  <p class="muted">Your parent made these changes. Nothing is secret.</p>
+  <ul>
+  {% for row in log %}<li><strong>{{ row.ts|dt }}</strong> &ndash; {{ row.by }}: {{ row.summary }}</li>
+  {% else %}<li>No changes yet.</li>{% endfor %}
+  </ul>
+</section>
+
+{% include "partials/what_is_recorded.html" %}
+</div>
+{% endblock %}

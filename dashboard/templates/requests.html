@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Requests - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>{{ child.name }}: requests</h1>
+<p><a href="/children/{{ child.id }}">&larr; Back</a></p>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Request</th><th>Answer</th></tr></thead>
+    <tbody>
+    {% for r in requests %}{% include "partials/request_row.html" %}
+    {% else %}<tr><td colspan="3" class="muted">No requests yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

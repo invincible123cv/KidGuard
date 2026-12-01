@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Pairing code - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>Connect {{ child.name }}'s computer</h1>
+<section class="card">
+  <p>Type this code into the installer on {{ child.name }}'s computer. It works <strong>once</strong> and expires at {{ expires|dt }} (10 minutes).</p>
+  <p><span class="code" aria-label="Pairing code">{{ code }}</span></p>
+  <p>This is your consent that this computer is managed. {{ child.name }} will see a shield icon and a message when it starts. There is no hidden mode.</p>
+  <h2>Installer command</h2>
+  {% if pin %}
+  <p class="small muted">The server certificate fingerprint ("pin") makes sure the agent talks to <em>this</em> server only.</p>
+  <p class="small muted">Run in an <strong>elevated</strong> PowerShell on the child's computer, from the project's <span class="mono">scripts</span> folder. Replace <span class="mono">&lt;this-server&gt;</span> with this server's address <em>as the child's computer sees it</em> (not "localhost"), and <span class="mono">kid1</span> with a <strong>standard (non-admin)</strong> Windows account.</p>
+  <p class="mono">.\install_service.ps1 -ChildUser kid1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }} -ScriptMode</p>
+  <p class="small muted">Or, with the <span class="mono">install_vm.ps1</span> wrapper (creates the account if missing): <span class="mono">.\install_vm.ps1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }}</span></p>
+  {% else %}
+  <p class="error">This server is running without a TLS certificate, so there is no pin. Run <span class="mono">python tools/gen_certs.py</span> and restart the server.</p>
+  {% endif %}
+  <p><a class="button secondary" href="/children/{{ child.id }}">Back</a></p>
+</section>
+{% endblock %}

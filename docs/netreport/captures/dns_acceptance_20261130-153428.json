@@ -1,0 +1,10 @@
+{
+  "blocked": "50/50 (100%)  [need >= 95%]",
+  "false positives on education": "0/20 []  [need 0]",
+  "subdomain of a blocked domain blocked": true,
+  "Firefox DoH canary NXDOMAIN": true,
+  "unanswered queries": [],
+  "SafeSearch CNAME for www.google.com": [
+    "forcesafesearch.google.com"
+  ]
+}

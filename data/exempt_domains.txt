@@ -1,0 +1,27 @@
+# Built-in exempt list: NEVER blocked and NEVER logged (checked before any rule; docs/protocol.md section 1).
+# Rationale: OS safety/updates/time/certificate checks, emergency and child-helpline resources.
+# --- operating-system connectivity, updates, time, certificate validation ---
+msftconnecttest.com
+msftncsi.com
+windowsupdate.com
+update.microsoft.com
+delivery.mp.microsoft.com
+time.windows.com
+ntp.org
+pool.ntp.org
+ocsp.digicert.com
+crl.microsoft.com
+ocsp.msocsp.com
+crl.digicert.com
+ocsp.sectigo.com
+ocsp.pki.goog
+detectportal.firefox.com
+captive.apple.com
+connectivitycheck.gstatic.com
+# --- child helplines / emergency information (never blocked, never recorded) ---
+tongdai111.vn
+childhelplineinternational.org
+childline.org.uk
+kidshelpphone.ca
+988lifeline.org
+nationalsafetyline.org

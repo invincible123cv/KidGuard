@@ -1,0 +1,77 @@
+{
+  "key_b64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "policy": {
+    "version": 7,
+    "child_id": "c0ffee00-0000-4000-8000-000000000001",
+    "issued_at": "2026-11-27T09:00:00Z",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "quota": {
+      "weekday_minutes": 120,
+      "weekend_minutes": 180
+    },
+    "schedule": [
+      "000000000000001111111111111111111111111111000000",
+      "000000000000001111111111111111111111111111000000",
+      "000000000000001111111111111111111111111111000000",
+      "000000000000001111111111111111111111111111000000",
+      "000000000000001111111111111111111111111111000000",
+      "000000000000000011111111111111111111111100000000",
+      "000000000000000011111111111111111111111100000000"
+    ],
+    "app_rules": [
+      {
+        "name": "Notepad (demo)",
+        "sha256": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "exe_names": [
+          "game.exe"
+        ],
+        "action": "block",
+        "group": "games",
+        "reason": "Games only at weekends"
+      }
+    ],
+    "app_budgets": [
+      {
+        "group": "games",
+        "minutes": 45
+      }
+    ],
+    "domain_rules": [
+      {
+        "domain": "example.com",
+        "action": "block",
+        "reason": "Demo rule"
+      }
+    ],
+    "categories": {
+      "education": "allow",
+      "entertainment": "allow",
+      "social": "block",
+      "games": "block",
+      "age_inappropriate": "block",
+      "uncategorised": "allow"
+    },
+    "exempt_domains": [
+      "windowsupdate.com"
+    ],
+    "safesearch": true,
+    "block_doh": true,
+    "offline_expiry_days": 14,
+    "set_by": "Demo Parent"
+  },
+  "policy_canonical": "{\"app_budgets\":[{\"group\":\"games\",\"minutes\":45}],\"app_rules\":[{\"action\":\"block\",\"exe_names\":[\"game.exe\"],\"group\":\"games\",\"name\":\"Notepad (demo)\",\"reason\":\"Games only at weekends\",\"sha256\":[\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]}],\"block_doh\":true,\"categories\":{\"age_inappropriate\":\"block\",\"education\":\"allow\",\"entertainment\":\"allow\",\"games\":\"block\",\"social\":\"block\",\"uncategorised\":\"allow\"},\"child_id\":\"c0ffee00-0000-4000-8000-000000000001\",\"domain_rules\":[{\"action\":\"block\",\"domain\":\"example.com\",\"reason\":\"Demo rule\"}],\"exempt_domains\":[\"windowsupdate.com\"],\"issued_at\":\"2026-11-27T09:00:00Z\",\"offline_expiry_days\":14,\"quota\":{\"weekday_minutes\":120,\"weekend_minutes\":180},\"safesearch\":true,\"schedule\":[\"000000000000001111111111111111111111111111000000\",\"000000000000001111111111111111111111111111000000\",\"000000000000001111111111111111111111111111000000\",\"000000000000001111111111111111111111111111000000\",\"000000000000001111111111111111111111111111000000\",\"000000000000000011111111111111111111111100000000\",\"000000000000000011111111111111111111111100000000\"],\"set_by\":\"Demo Parent\",\"timezone\":\"Asia/Ho_Chi_Minh\",\"version\":7}",
+  "policy_hmac": "1e7afe783361f8662443a1f15551e5fd896aa21a4caa6f1f89f7219684531b8d",
+  "command": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "device_id": "d0000000-0000-4000-8000-000000000002",
+    "cmd": "add_minutes",
+    "minutes": 15,
+    "until": null,
+    "issued_at": "2026-11-27T09:00:00Z",
+    "expires_at": "2026-11-27T09:05:00Z"
+  },
+  "command_canonical": "{\"cmd\":\"add_minutes\",\"device_id\":\"d0000000-0000-4000-8000-000000000002\",\"expires_at\":\"2026-11-27T09:05:00Z\",\"id\":\"11111111-1111-4111-8111-111111111111\",\"issued_at\":\"2026-11-27T09:00:00Z\",\"minutes\":15,\"until\":null}",
+  "command_sig": "6573c8086dfdd8eac3832ad43a8f5e69b9f271220719d7e054a0b4974ff446ca"
+}

@@ -1,0 +1,141 @@
+proxy 127.0.0.1:59935   stub upstream 127.0.0.1:60789 (answers 203.0.113.7 to every A query)   block page 127.0.0.1:35005
+blocklist: 276 categorised domains; policy: default 6-11 profile (social=block, games=block, education=allow)
+
+== 1 allowed name, cold cache: khanacademy.org A
+   answer: NOERROR: A 203.0.113.7
+   upstream saw: ['khanacademy.org A']
+
+== 2 blocked name: www.facebook.com A / AAAA / HTTPS
+   A     NOERROR: A 127.0.0.1
+   AAAA  NOERROR: AAAA ::1
+   HTTPS NOERROR, no answer records
+   upstream saw: nothing (answered locally)
+
+== 3 subdomain of a blocked domain: a.b.c.facebook.com A
+   answer: NOERROR: A 127.0.0.1
+   upstream saw: nothing (answered locally)
+
+== 4 label boundary: notfacebook.com A (must NOT be blocked)
+   answer: NOERROR: A 203.0.113.7
+   upstream saw: ['notfacebook.com A']
+
+== 5 SafeSearch: www.google.com A
+   answer: NOERROR: CNAME->forcesafesearch.google.com, A 203.0.113.7
+   upstream saw: ['forcesafesearch.google.com A']
+
+== 6 DoH canary and DoH endpoint: use-application-dns.net, dns.google
+   use-application-dns.net    NXDOMAIN, no answer records
+   dns.google                 NXDOMAIN, no answer records
+   upstream saw: nothing (answered locally)
+
+== 7 TCP transport: www.facebook.com (blocked) and khanacademy.org (cached)
+   www.facebook.com     NOERROR: A 127.0.0.1
+   khanacademy.org      NOERROR: A 203.0.113.7
+   upstream saw: nothing (answered locally)
+
+== 8 TTL cache: khanacademy.org again
+   answer: NOERROR: A 203.0.113.7
+   upstream saw: nothing (answered locally)
+
+== 9 exempt (OS update) name: windowsupdate.com (never blocked, never logged)
+   answer: NOERROR: A 203.0.113.7
+   upstream saw: ['windowsupdate.com A']
+
+== 10 block page (what a child sees for http://www.facebook.com)
+   block page text: Blocked - OpenGuard Kids &#128721; This page is blocked The website www.facebook.com is not open right now. Why? This website is in the group &quot;social media&quot;, which is turned off for you. The rule was set by Mom. OpenGuard Kids is a program your parent installed. It tells you every time it blocks something.
+   upstream saw: nothing (answered locally)
+
+== 11 watchdog self-test DNSProxy.healthy() on a proxy with a COLD cache:
+   upstream answering          -> True  (0.5 ms)
+   upstream silent (outage)    -> False  (1.5 s)   <-- the probe name health.openguard.invalid is forwarded upstream
+
+== proxy counters: {"queries": 13, "blocked": 5, "forwarded": 4, "cache_hits": 2, "safesearch": 1, "doh_blocked": 2, "errors": 0}
+== raw proxy hook calls (the engine later de-duplicates: blocked_domain within 10 s, domain_query within 60 s):
+    domain_query    khanacademy.org
+    blocked_domain  www.facebook.com  (category:social)
+    blocked_domain  www.facebook.com  (category:social)
+    blocked_domain  www.facebook.com  (category:social)
+    blocked_domain  a.b.c.facebook.com  (category:social)
+    domain_query    notfacebook.com
+    blocked_domain  www.facebook.com  (category:social)
+    domain_query    khanacademy.org
+    domain_query    khanacademy.org
+    domain_query    health.openguard.invalid   <-- from the watchdog probe
+    domain_query    health.openguard.invalid   <-- from the watchdog probe
+
+== wire bytes of ONE blocked response (www.facebook.com A) as received by the client socket
+query:
+  0000  be ef 01 00 00 01 00 00 00 00 00 00 03 77 77 77  .............www
+  0010  08 66 61 63 65 62 6f 6f 6b 03 63 6f 6d 00 00 01  .facebook.com...
+  0020  00 01                                            ..
+response:
+  0000  be ef 81 80 00 01 00 01 00 00 00 00 03 77 77 77  .............www
+  0010  08 66 61 63 65 62 6f 6f 6b 03 63 6f 6d 00 00 01  .facebook.com...
+  0020  00 01 03 77 77 77 08 66 61 63 65 62 6f 6f 6b 03  ...www.facebook.
+  0030  63 6f 6d 00 00 01 00 01 00 00 00 1e 00 04 7f 00  com.............
+  0040  00 01                                            ..
+
+== packets captured on lo by the AF_PACKET sniffer (50 frames; PROXY = proxy port, UPSTREAM = stub resolver port)
+--- 1 allowed name, cold cache: khanacademy.org A
+    0.00 ms         127.0.0.1:57282 -> 127.0.0.1:PROXY        UDP            id=0x1001 QUERY    khanacademy.org A
+    0.51 ms         127.0.0.1:36466 -> 127.0.0.1:UPSTREAM     UDP            id=0x1001 QUERY    khanacademy.org A
+    0.52 ms      127.0.0.1:UPSTREAM -> 127.0.0.1:36466        UDP            id=0x1001 RESPONSE khanacademy.org A NOERROR: A 203.0.113.7
+    0.66 ms         127.0.0.1:PROXY -> 127.0.0.1:57282        UDP            id=0x1001 RESPONSE khanacademy.org A NOERROR: A 203.0.113.7
+--- 2 blocked name: www.facebook.com A / AAAA / HTTPS
+   51.33 ms         127.0.0.1:43734 -> 127.0.0.1:PROXY        UDP            id=0x2001 QUERY    www.facebook.com A
+   51.53 ms         127.0.0.1:PROXY -> 127.0.0.1:43734        UDP            id=0x2001 RESPONSE www.facebook.com A NOERROR: A 127.0.0.1
+   52.12 ms         127.0.0.1:38100 -> 127.0.0.1:PROXY        UDP            id=0x201c QUERY    www.facebook.com AAAA
+   52.14 ms         127.0.0.1:PROXY -> 127.0.0.1:38100        UDP            id=0x201c RESPONSE www.facebook.com AAAA NOERROR: AAAA ::1
+   52.17 ms         127.0.0.1:48548 -> 127.0.0.1:PROXY        UDP            id=0x2041 QUERY    www.facebook.com HTTPS
+   52.41 ms         127.0.0.1:PROXY -> 127.0.0.1:48548        UDP            id=0x2041 RESPONSE www.facebook.com HTTPS NOERROR: no answer records
+--- 3 subdomain of a blocked domain: a.b.c.facebook.com A
+  103.14 ms         127.0.0.1:35693 -> 127.0.0.1:PROXY        UDP            id=0x3001 QUERY    a.b.c.facebook.com A
+  103.17 ms         127.0.0.1:PROXY -> 127.0.0.1:35693        UDP            id=0x3001 RESPONSE a.b.c.facebook.com A NOERROR: A 127.0.0.1
+--- 4 label boundary: notfacebook.com A (must NOT be blocked)
+  153.79 ms         127.0.0.1:38539 -> 127.0.0.1:PROXY        UDP            id=0x3002 QUERY    notfacebook.com A
+  153.82 ms         127.0.0.1:60691 -> 127.0.0.1:UPSTREAM     UDP            id=0x3002 QUERY    notfacebook.com A
+  154.08 ms      127.0.0.1:UPSTREAM -> 127.0.0.1:60691        UDP            id=0x3002 RESPONSE notfacebook.com A NOERROR: A 203.0.113.7
+  154.33 ms         127.0.0.1:PROXY -> 127.0.0.1:38539        UDP            id=0x3002 RESPONSE notfacebook.com A NOERROR: A 203.0.113.7
+--- 5 SafeSearch: www.google.com A
+  204.99 ms         127.0.0.1:41124 -> 127.0.0.1:PROXY        UDP            id=0x4001 QUERY    www.google.com A
+  205.03 ms         127.0.0.1:58203 -> 127.0.0.1:UPSTREAM     UDP            id=0x5353 QUERY    forcesafesearch.google.com A
+  205.04 ms      127.0.0.1:UPSTREAM -> 127.0.0.1:58203        UDP            id=0x5353 RESPONSE forcesafesearch.google.com A NOERROR: A 203.0.113.7
+  205.33 ms         127.0.0.1:PROXY -> 127.0.0.1:41124        UDP            id=0x4001 RESPONSE www.google.com A NOERROR: CNAME->forcesafesearch.google.com, A 203.0.113.7
+--- 6 DoH canary and DoH endpoint: use-application-dns.net, dns.google
+  255.86 ms         127.0.0.1:38807 -> 127.0.0.1:PROXY        UDP            id=0x5000 QUERY    use-application-dns.net A
+  255.89 ms         127.0.0.1:PROXY -> 127.0.0.1:38807        UDP            id=0x5000 RESPONSE use-application-dns.net A NXDOMAIN: no answer records
+  256.06 ms         127.0.0.1:34640 -> 127.0.0.1:PROXY        UDP            id=0x5001 QUERY    dns.google A
+  256.20 ms         127.0.0.1:PROXY -> 127.0.0.1:34640        UDP            id=0x5001 RESPONSE dns.google A NXDOMAIN: no answer records
+--- 7 TCP transport: www.facebook.com (blocked) and khanacademy.org (cached)
+  307.05 ms         127.0.0.1:38430 -> 127.0.0.1:PROXY        TCP[SYN]       
+  307.09 ms         127.0.0.1:PROXY -> 127.0.0.1:38430        TCP[SYN,ACK]   
+  307.10 ms         127.0.0.1:38430 -> 127.0.0.1:PROXY        TCP[ACK]       
+  307.10 ms         127.0.0.1:38430 -> 127.0.0.1:PROXY        TCP[ACK,PSH]   id=0x6000 QUERY    www.facebook.com A
+  307.38 ms         127.0.0.1:PROXY -> 127.0.0.1:38430        TCP[ACK]       
+  307.44 ms         127.0.0.1:PROXY -> 127.0.0.1:38430        TCP[ACK,PSH]   id=0x6000 RESPONSE www.facebook.com A NOERROR: A 127.0.0.1
+  307.63 ms         127.0.0.1:38430 -> 127.0.0.1:PROXY        TCP[ACK]       
+  307.64 ms         127.0.0.1:38430 -> 127.0.0.1:PROXY        TCP[ACK,FIN]   
+  307.64 ms         127.0.0.1:PROXY -> 127.0.0.1:38430        TCP[ACK,FIN]   
+  307.65 ms         127.0.0.1:38430 -> 127.0.0.1:PROXY        TCP[ACK]       
+  307.98 ms         127.0.0.1:38440 -> 127.0.0.1:PROXY        TCP[SYN]       
+  307.98 ms         127.0.0.1:PROXY -> 127.0.0.1:38440        TCP[SYN,ACK]   
+  307.99 ms         127.0.0.1:38440 -> 127.0.0.1:PROXY        TCP[ACK]       
+  307.99 ms         127.0.0.1:38440 -> 127.0.0.1:PROXY        TCP[ACK,PSH]   id=0x6001 QUERY    khanacademy.org A
+  308.09 ms         127.0.0.1:PROXY -> 127.0.0.1:38440        TCP[ACK]       
+  308.25 ms         127.0.0.1:PROXY -> 127.0.0.1:38440        TCP[ACK,PSH]   id=0x6001 RESPONSE khanacademy.org A NOERROR: A 203.0.113.7
+  308.28 ms         127.0.0.1:38440 -> 127.0.0.1:PROXY        TCP[ACK]       
+  308.34 ms         127.0.0.1:38440 -> 127.0.0.1:PROXY        TCP[ACK,FIN]   
+  308.37 ms         127.0.0.1:PROXY -> 127.0.0.1:38440        TCP[ACK,FIN]   
+  308.39 ms         127.0.0.1:38440 -> 127.0.0.1:PROXY        TCP[ACK]       
+--- 8 TTL cache: khanacademy.org again
+  359.20 ms         127.0.0.1:33441 -> 127.0.0.1:PROXY        UDP            id=0x7001 QUERY    khanacademy.org A
+  359.24 ms         127.0.0.1:PROXY -> 127.0.0.1:33441        UDP            id=0x7001 RESPONSE khanacademy.org A NOERROR: A 203.0.113.7
+--- 9 exempt (OS update) name: windowsupdate.com (never blocked, never logged)
+  410.00 ms         127.0.0.1:40678 -> 127.0.0.1:PROXY        UDP            id=0x8001 QUERY    windowsupdate.com A
+  410.02 ms         127.0.0.1:35180 -> 127.0.0.1:UPSTREAM     UDP            id=0x8001 QUERY    windowsupdate.com A
+  410.03 ms      127.0.0.1:UPSTREAM -> 127.0.0.1:35180        UDP            id=0x8001 RESPONSE windowsupdate.com A NOERROR: A 203.0.113.7
+  410.04 ms         127.0.0.1:PROXY -> 127.0.0.1:40678        UDP            id=0x8001 RESPONSE windowsupdate.com A NOERROR: A 203.0.113.7
+--- 10 block page (what a child sees for http://www.facebook.com)
+
+pcap written: docs/netreport/captures/loopback_capture.pcap
+all upstream resolvers failed: timed out

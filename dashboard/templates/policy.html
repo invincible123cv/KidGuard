@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Rules for {{ child.name }} - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>Rules for {{ child.name }}</h1>
+<p><a href="/children/{{ child.id }}">&larr; Back</a> &middot; version {{ p.version }}, last changed by {{ p.set_by }}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% set editable = account.role == "parent" %}
+
+<form method="post" action="/children/{{ child.id }}/policy">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+  <section class="card" aria-labelledby="q-title">
+    <h2 id="q-title">Daily time limit</h2>
+    <div class="inline">
+      <div><label for="weekday_minutes">School days (Mon-Fri), minutes</label>
+        <input id="weekday_minutes" name="weekday_minutes" type="number" min="0" max="1440" value="{{ p.quota.weekday_minutes }}" required></div>
+      <div><label for="weekend_minutes">Weekend (Sat-Sun), minutes</label>
+        <input id="weekend_minutes" name="weekend_minutes" type="number" min="0" max="1440" value="{{ p.quota.weekend_minutes }}" required></div>
+    </div>
+    <p class="small muted">Time counts only while the computer is unlocked and being used (no input for 5 minutes pauses the clock). Warnings appear 10, 5 and 1 minute before the lock.</p>
+  </section>
+
+  <section class="card" aria-labelledby="s-title">
+    <h2 id="s-title">Allowed hours <span class="muted small">({{ p.timezone }})</span></h2>
+    <p class="small muted">Click or drag to paint. <span class="legend"><span class="a"></span>allowed<span class="b"></span>blocked</span>. Outside allowed hours the computer locks within 5 seconds.</p>
+    <div class="actions">
+      <button type="submit" class="secondary preset-btn" name="preset" value="school_nights" data-preset="school_nights" formaction="/children/{{ child.id }}/policy/preset">School nights (Mon-Fri 16:00-20:00)</button>
+      <button type="submit" class="secondary preset-btn" name="preset" value="weekend" data-preset="weekend" formaction="/children/{{ child.id }}/policy/preset">Weekend (Sat-Sun 08:00-22:00)</button>
+      <button type="submit" class="secondary preset-btn" name="preset" value="all" data-preset="all" formaction="/children/{{ child.id }}/policy/preset">All allowed</button>
+    </div>
+    <p class="small muted">Without JavaScript the preset buttons save immediately; with JavaScript they only fill the grid.</p>
+    <div class="grid-scroll">
+    <table class="sched" data-schedule-grid aria-label="Weekly schedule, 30-minute slots">
+      <thead><tr><th></th>{% for h in range(24) %}<th class="hour" colspan="2">{{ "%02d"|format(h) if h % 3 == 0 else "" }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for d in range(7) %}
+        <tr><th class="day" scope="row">{{ days[d] }}</th>
+        {% for i in range(48) %}
+          <td class="slot"><label><input type="checkbox" name="slot_{{ d }}_{{ i }}" value="1" {% if p.schedule[d][i] == "1" %}checked{% endif %}
+              aria-label="{{ days[d] }} {{ '%02d:%02d'|format(i // 2, (i % 2) * 30) }}"><span class="cell" title="{{ days[d] }} {{ '%02d:%02d'|format(i // 2, (i % 2) * 30) }}"></span></label></td>
+        {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="cat-title">
+    <h2 id="cat-title">Website categories</h2>
+    <div class="actions">
+      <button type="submit" class="secondary" formaction="/children/{{ child.id }}/policy/default-profile" data-confirm="Replace ALL rules with the default profile for ages 6-11?">Apply default profile (ages 6-11)</button>
+    </div>
+    <div class="grid three">
+    {% for c in categories %}
+      <div><label for="cat_{{ c }}">{{ c.replace("_", " ")|capitalize }}</label>
+        <select id="cat_{{ c }}" name="cat_{{ c }}">
+          <option value="allow" {% if p.categories[c] == "allow" %}selected{% endif %}>Allow</option>
+          <option value="block" {% if p.categories[c] == "block" %}selected{% endif %}>Block</option>
+        </select></div>
+    {% endfor %}
+    </div>
+    <p class="small muted">Blocking a site also blocks all of its subdomains (blocking example.com blocks a.b.example.com). Blocked sites show the child a clear message.</p>
+  </section>
+
+  <section class="card" aria-labelledby="dom-title">
+    <h2 id="dom-title">Website rules</h2>
+    <p class="small muted">One per line: <span class="mono">example.com</span> or <span class="mono">example.com # reason</span>. Domain names only, no full addresses. A more specific rule wins.</p>
+    <label for="block_domains">Always block</label>
+    <textarea id="block_domains" name="block_domains">{{ block_text }}</textarea>
+    <label for="allow_domains">Always allow (beats category rules)</label>
+    <textarea id="allow_domains" name="allow_domains">{{ allow_text }}</textarea>
+    <label for="exempt_domains">Never block and never record (help lines, school, emergency)</label>
+    <textarea id="exempt_domains" name="exempt_domains">{{ exempt_text }}</textarea>
+  </section>
+
+  <section class="card" aria-labelledby="app-title">
+    <h2 id="app-title">App rules</h2>
+    <p class="small muted">Match by the program's SHA-256 (survives renaming) and/or its file name. Leave the name empty to remove a row.</p>
+    <input type="hidden" name="app_count" value="{{ app_count }}">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>SHA-256 (comma separated)</th><th>File names</th><th>Action</th><th>Group</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for a in app_rows %}
+        <tr>
+          <td><input type="text" name="app_name_{{ loop.index0 }}" value="{{ a.name }}" maxlength="60" aria-label="App name"></td>
+          <td><input type="text" name="app_sha_{{ loop.index0 }}" value="{{ a.sha256|join(', ') }}" aria-label="SHA-256"></td>
+          <td><input type="text" name="app_exe_{{ loop.index0 }}" value="{{ a.exe_names|join(', ') }}" aria-label="File names"></td>
+          <td><select name="app_action_{{ loop.index0 }}" aria-label="Action">
+                <option value="block" {% if a.action == "block" %}selected{% endif %}>Block</option>
+                <option value="allow" {% if a.action == "allow" %}selected{% endif %}>Allow</option></select></td>
+          <td><input type="text" name="app_group_{{ loop.index0 }}" value="{{ a.group or '' }}" maxlength="40" aria-label="Group"></td>
+          <td><input type="text" name="app_reason_{{ loop.index0 }}" value="{{ a.reason }}" maxlength="120" aria-label="Reason shown to the child"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <label for="budgets">Daily budgets per app group (one per line, e.g. <span class="mono">games=45</span> minutes)</label>
+    <textarea id="budgets" name="budgets">{{ budget_text }}</textarea>
+  </section>
+
+  <section class="card" aria-labelledby="o-title">
+    <h2 id="o-title">Other</h2>
+    <div class="inline"><input id="safesearch" type="checkbox" name="safesearch" value="1" {% if p.safesearch %}checked{% endif %}><label for="safesearch">Force Safe Search on major search engines</label></div>
+    <div class="inline"><input id="block_doh" type="checkbox" name="block_doh" value="1" {% if p.block_doh %}checked{% endif %}><label for="block_doh">Block private-DNS (DNS-over-HTTPS) bypass</label></div>
+    <label for="offline_expiry_days">If the computer cannot reach this server for this many days, rules stop (fail-open)</label>
+    <input id="offline_expiry_days" name="offline_expiry_days" type="number" min="1" max="60" value="{{ p.offline_expiry_days }}">
+    <p class="small muted">Until then the last saved rules keep working offline.</p>
+  </section>
+
+  {% if editable %}<p><button type="submit">Save rules</button></p>{% endif %}
+</form>
+{% endblock %}

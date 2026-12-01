@@ -1,0 +1,9 @@
+# OpenGuard Kids agent - runtime dependencies (Python 3.11+).
+# Lower bounds, because the lab has to run on whatever is current; after your first successful install run
+#     pip freeze > requirements.lock
+# and commit the lock file so the demo machine gets exactly the versions you tested.
+psutil>=5.9.8
+cryptography>=42.0.0
+websockets>=12.0
+tzdata>=2024.1
+pywin32>=306; sys_platform == "win32"

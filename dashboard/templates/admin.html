@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Admin - OpenGuard Kids{% endblock %}
+{% block content %}
+<h1>Administration</h1>
+<p class="muted">Administrators see counts only. They cannot read any family's data.</p>
+<div class="grid three">
+  <div class="card"><div class="stat">{{ stats.parents }}</div>parents</div>
+  <div class="card"><div class="stat">{{ stats.children }}</div>children</div>
+  <div class="card"><div class="stat">{{ stats.devices }}</div>active computers</div>
+</div>
+<form class="card" method="post" action="/admin/purge">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <p>Delete data older than the retention period now (it also runs every hour).</p>
+  <button type="submit">Run purge</button>
+</form>
+{% endblock %}

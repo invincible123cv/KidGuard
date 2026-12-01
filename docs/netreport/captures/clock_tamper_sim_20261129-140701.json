@@ -1,0 +1,7 @@
+{
+  "clock set back 3 h": "{\"remaining before (s)\": 3480, \"remaining 10 s later (s)\": 3470, \"quota increased\": false, \"events\": [[\"tamper\", \"clock_backward\", 10800]], \"clock_suspect\": true}",
+  "clock forward 1 day": "{\"used before (s)\": 120, \"used after (s)\": 125, \"day reset\": false, \"events\": [[\"tamper\", \"clock_forward\", 86400]]}",
+  "creeping clock (+4 s every second)": "{\"detected after (s)\": 2}",
+  "small NTP step (+2 s)": "{\"tamper events\": []}",
+  "server time 1 h ahead": "{\"events\": [[\"tamper\", \"server_time_mismatch\", 3600]]}"
+}

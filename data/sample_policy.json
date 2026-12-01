@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "child_id": "local",
+  "issued_at": "2026-01-01T00:00:00Z",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "quota": { "weekday_minutes": 90, "weekend_minutes": 150 },
+  "schedule": [
+    "000000000000001111111111111111111111111111111100",
+    "000000000000001111111111111111111111111111111100",
+    "000000000000001111111111111111111111111111111100",
+    "000000000000001111111111111111111111111111111100",
+    "000000000000001111111111111111111111111111111100",
+    "000000000000000011111111111111111111111111111100",
+    "000000000000000011111111111111111111111111111100"
+  ],
+  "app_rules": [],
+  "app_budgets": [],
+  "domain_rules": [],
+  "categories": { "education": "allow", "entertainment": "allow", "social": "block", "games": "block", "age_inappropriate": "block", "uncategorised": "allow" },
+  "exempt_domains": [],
+  "safesearch": true,
+  "block_doh": true,
+  "offline_expiry_days": 14,
+  "set_by": "the policy file"
+}

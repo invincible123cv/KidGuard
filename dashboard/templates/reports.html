@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Reports - OpenGuard Kids{% endblock %}
+{% from "partials/charts.html" import bars %}
+{% block content %}
+<h1>{{ child.name }}: reports</h1>
+<p><a href="/children/{{ child.id }}">&larr; Back</a>
+  &middot; Show last:
+  {% for d in (7, 14, 30, 90) %}{% if d == days %}<strong>{{ d }} days</strong>{% else %}<a href="?days={{ d }}">{{ d }} days</a>{% endif %}{% if not loop.last %} | {% endif %}{% endfor %}
+  &middot; <a href="/children/{{ child.id }}/export.csv">Download CSV</a></p>
+
+<section class="card" aria-labelledby="u-title">
+  <h2 id="u-title">Screen time per day</h2>
+  {{ bars(r.per_day, "day", "Screen time") }}
+  <p class="small muted">Total {{ r.total_seconds|duration }} in {{ days }} days.</p>
+</section>
+
+<section class="card" aria-labelledby="w-title">
+  <h2 id="w-title">Per week</h2>
+  {{ bars(r.weeks, "week", "Screen time") }}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Week</th><th>Total</th><th>Average per day</th></tr></thead>
+    <tbody>{% for w in r.weeks %}<tr><td>{{ w.week }}</td><td>{{ w.seconds|duration }}</td><td>{{ w.avg_seconds|duration }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<div class="grid two">
+  <section class="card" aria-labelledby="a-title">
+    <h2 id="a-title">Top 10 apps</h2>
+    <table class="list-bars"><tbody>
+    {% for a in r.top_apps %}
+      <tr><td>{{ a.name }}</td><td><progress value="{{ a.seconds }}" max="{{ r.top_apps[0].seconds or 1 }}" aria-label="{{ a.name }}"></progress><span class="small muted">{{ a.seconds|duration }} &middot; {{ a.sessions }}&times;</span></td></tr>
+    {% else %}<tr><td class="muted">No app use recorded yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="card" aria-labelledby="d-title">
+    <h2 id="d-title">Top 10 websites <span class="muted small">(names only)</span></h2>
+    <table class="list-bars"><tbody>
+    {% for d in r.top_domains %}
+      <tr><td>{{ d.name }}</td><td><progress value="{{ d.count }}" max="{{ r.top_domains[0].count or 1 }}" aria-label="{{ d.name }}"></progress><span class="small muted">{{ d.count }}</span></td></tr>
+    {% else %}<tr><td class="muted">No websites recorded yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="b-title">
+  <h2 id="b-title">Blocks</h2>
+  <p><span class="stat">{{ r.blocks.total }}</span> blocked ({{ r.blocks.apps }} apps, {{ r.blocks.domains }} websites)</p>
+  <table><tbody>
+  {% for b in r.blocks.top %}<tr><td>{{ b.name }}</td><td class="muted small">{{ "app" if b.kind == "blocked_app" else "website" }}</td><td>{{ b.count }}&times;</td></tr>
+  {% else %}<tr><td class="muted">Nothing was blocked.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+<section class="card" aria-labelledby="q-title">
+  <h2 id="q-title">Requests from {{ child.name }}</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Request</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for q in requests %}
+      <tr><td class="small">{{ q.created_at|dt }}</td>
+          <td>{% if q.kind == "more_time" %}More time{% else %}Unblock {{ q.subject }}{% endif %}</td>
+          <td><span class="badge {{ 'ok' if q.status == 'approved' else ('bad' if q.status == 'denied' else 'warn') }}">{{ q.status }}</span>{% if q.reply %} <span class="small muted">"{{ q.reply }}"</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No requests.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}
