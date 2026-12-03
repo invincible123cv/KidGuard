@@ -96,7 +96,7 @@ def main() -> None:
         servicemanager.PrepareToHostSingle(OpenGuardService)
         servicemanager.StartServiceCtrlDispatcher()
     else:
-        win32serviceutil.HandleCommandLine(OpenGuardService)
+        win32serviceutil.HandleCommandLine(OpenGuardService, serviceClassString="openguard_agent.service.OpenGuardService")
 
 
 if __name__ == "__main__":
