@@ -107,7 +107,12 @@ def cmd_configure(args) -> int:
     if args.managed_user:
         cfg.managed_users = args.managed_user
     if args.tray_command:
-        cfg.tray_command = shlex.split(args.tray_command, posix=not IS_WINDOWS)
+          tc = args.tray_command.strip().strip('"')
+          if Path(tc).is_file():          
+            cfg.tray_command = [tc]
+          else:                           
+            cfg.tray_command = [t[1:-1] if len(t) > 1 and t[0] == t[-1] == '"' else t
+                                for t in shlex.split(args.tray_command, posix=not IS_WINDOWS)]
     if args.no_manage_dns:
         cfg.manage_system_dns = False
     if args.dns_upstream:
