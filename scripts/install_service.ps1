@@ -88,10 +88,14 @@ if ($LocalOnly -and -not (Test-Path "$DataDir\policy.json")) {
 }
 
 # ---- 3. configure + enroll -----------------------------------------------------------------------------------------
+
 Step "Writing configuration"
-$cfgArgs = @("--data-dir", $DataDir, "configure", "--managed-user", $ChildUser, "--tray-command", $trayCmd)
+$trayArg = if ($trayCmd -match '^"([^"]+)"$') { $Matches[1] } else { $trayCmd }
+$cfgArgs = @("--data-dir", $DataDir, "configure", "--managed-user", $ChildUser, "--tray-command", $trayArg)
 if ($NoDns) { $cfgArgs += "--no-manage-dns" }
 & $runCli $cfgArgs | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Writing the configuration failed (see the message above). Nothing was started." }
+
 if (-not $LocalOnly) {
     Step "Pairing with $Server (this is the parent's recorded consent)"
     $enroll = @("--data-dir", $DataDir, "enroll", "--server", $Server, "--code", $Code)
