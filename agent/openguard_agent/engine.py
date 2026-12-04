@@ -320,15 +320,17 @@ class Engine:
             else:
                 self._announced = False
 
-            if self.apps is not None and self.managed_session and mono - getattr(self, "_last_app_poll", 0) >= 2.0:
+            poll_due = self.apps is not None and self.managed_session and mono - getattr(self, "_last_app_poll", 0) >= 2.0
+            if poll_due:
                 self._last_app_poll = mono
-                try:
-                    self.apps.poll()
-                except Exception:
-                    log.exception("app poll failed")
             self._tray_watchdog(mono)
             self.persist()
-            return decision
+        if poll_due:        
+            try:
+                self.apps.poll()
+            except Exception:
+                log.exception("app poll failed")
+        return decision
 
     def _transition(self, d: Decision, pol: Optional[Policy], now: float) -> None:
         if d.state == self.state:
