@@ -1,20 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Pairing code - OpenGuard Kids{% endblock %}
+{% block title %}Kết nối máy tính - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Connect {{ child.name }}'s computer</h1>
+<h1>Kết nối máy tính của {{ child.name }}</h1>
 <section class="card">
-  <p>Type this code into the installer on {{ child.name }}'s computer. It works <strong>once</strong> and expires at {{ expires|dt }} (10 minutes).</p>
-  <p><span class="code" aria-label="Pairing code">{{ code }}</span></p>
-  <p>This is your consent that this computer is managed. {{ child.name }} will see a shield icon and a message when it starts. There is no hidden mode.</p>
-  <h2>Installer command</h2>
   {% if pin %}
-  <p class="small muted">The server certificate fingerprint ("pin") makes sure the agent talks to <em>this</em> server only.</p>
-  <p class="small muted">Run in an <strong>elevated</strong> PowerShell on the child's computer, from the project's <span class="mono">scripts</span> folder. Replace <span class="mono">&lt;this-server&gt;</span> with this server's address <em>as the child's computer sees it</em> (not "localhost"), and <span class="mono">kid1</span> with a <strong>standard (non-admin)</strong> Windows account.</p>
-  <p class="mono">.\install_service.ps1 -ChildUser kid1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }} -ScriptMode</p>
-  <p class="small muted">Or, with the <span class="mono">install_vm.ps1</span> wrapper (creates the account if missing): <span class="mono">.\install_vm.ps1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }}</span></p>
+  <p>Làm theo 3 bước dưới đây trên <strong>máy tính của {{ child.name }}</strong>. Không cần biết lập trình.</p>
+
+  <h2>Bước 1. Tải bộ cài</h2>
+  <p>Chép file <span class="mono">OpenGuardKids-Agent.zip</span> sang máy của {{ child.name }}, bấm chuột phải vào file và chọn <strong>Extract All</strong> (Giải nén).</p>
+
+  <h2>Bước 2. Mở bộ cài</h2>
+  <p>Trong thư mục vừa giải nén, bấm đúp vào <strong class="mono">Cai-dat</strong>. Khi Windows hỏi "Cho phép thay đổi?" hãy bấm <strong>Yes</strong>.</p>
+
+  <h2>Bước 3. Dán mã kết nối</h2>
+  <p>Bộ cài sẽ hỏi mã kết nối. Hãy sao chép chuỗi dưới đây (bấm vào ô, nhấn <span class="mono">Ctrl+A</span> rồi <span class="mono">Ctrl+C</span>) và dán vào bộ cài. Sau đó chọn tài khoản Windows của {{ child.name }}.</p>
+  <textarea class="mono" readonly rows="3" cols="80" aria-label="Mã kết nối">{{ connect_code }}</textarea>
+  <p class="small muted">Mã này chỉ dùng <strong>một lần</strong> và hết hạn lúc {{ expires|dt }} (sau 10 phút). Nếu quá hạn hoặc cài chưa xong, hãy quay lại và bấm tạo mã mới.</p>
+  <p class="small muted">Mã ghép đôi (8 ký tự) nằm trong chuỗi trên: <span class="code" aria-label="Mã ghép đôi">{{ code }}</span></p>
+
+  {% if is_local %}
+  <p class="error">Bạn đang mở trang này bằng địa chỉ <span class="mono">{{ server_url }}</span>, nên mã chỉ dùng được trên <strong>chính máy này</strong>. Nếu máy của {{ child.name }} là máy khác, hãy mở bảng điều khiển bằng địa chỉ của máy chủ (ví dụ <span class="mono">https://192.168.1.5:8443</span>) rồi tạo mã lại.</p>
   {% else %}
-  <p class="error">This server is running without a TLS certificate, so there is no pin. Run <span class="mono">python tools/gen_certs.py</span> and restart the server.</p>
+  <p class="small muted">Địa chỉ máy chủ trong mã: <span class="mono">{{ server_url }}</span>. Máy của {{ child.name }} phải truy cập được địa chỉ này.</p>
   {% endif %}
-  <p><a class="button secondary" href="/children/{{ child.id }}">Back</a></p>
+
+  <h2>Trước khi cài</h2>
+  <p>Hãy nói với {{ child.name }} về chương trình này. Việc cài đặt là sự đồng ý của bạn rằng máy tính này được quản lý. Khi máy khởi động, {{ child.name }} sẽ thấy biểu tượng cái khiên và một thông báo, và có thể xem mọi dữ liệu được ghi lại. <strong>Không có chế độ ẩn.</strong></p>
+
+  <details>
+    <summary class="small">Dành cho người dùng nâng cao (cài bằng dòng lệnh)</summary>
+    <p class="small muted">Trong PowerShell <strong>chạy bằng quyền Administrator</strong>, tại thư mục <span class="mono">OpenGuardKids-Agent</span>. Thay <span class="mono">kid1</span> bằng tài khoản Windows <strong>không phải admin</strong> của {{ child.name }}:</p>
+    <textarea class="mono" readonly rows="3" cols="100" aria-label="Lệnh cài đặt">Set-ExecutionPolicy -Scope Process Bypass -Force
+.\scripts\install_service.ps1 -ChildUser kid1 -Server {{ server_url }} -Code "{{ code }}" -ServerPin "{{ pin }}"</textarea>
+    <p class="small muted">Cài từ thư mục dự án (cần Python và Internet): <span class="mono">.\install_service.ps1 -ChildUser kid1 -Server {{ server_url }} -Code {{ code }} -ServerPin {{ pin }} -ScriptMode</span></p>
+  </details>
+  {% else %}
+  <p class="error">Máy chủ đang chạy không có chứng chỉ TLS nên chưa tạo được mã kết nối. Hãy chạy <span class="mono">python tools/gen_certs.py</span> rồi khởi động lại máy chủ.</p>
+  {% endif %}
+  <p><a class="button secondary" href="/children/{{ child.id }}">Quay lại</a></p>
 </section>
 {% endblock %}

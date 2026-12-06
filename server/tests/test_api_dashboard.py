@@ -73,3 +73,21 @@ def test_other_parent_gets_404_page_for_foreign_child(client, other_client):
 def test_unauthenticated_dashboard_redirects_to_login(client):
     r = client.get("/dashboard", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_pairing_page_gives_one_connection_code_and_warns_about_localhost(client, monkeypatch):
+    from openguard_server.routers import dashboard
+    from openguard_server.services.connect_code import parse_connect_code
+    pin = "sha256:" + "cd" * 32
+    monkeypatch.setattr(dashboard, "cert_fingerprint", lambda _path: pin)
+    client.post("/register", data={"display_name": "M", "email": "pc@example.com", "password": PASSWORD})
+    token = csrf_from(client.get("/dashboard").text)
+    client.post("/children", data={"name": "Kid", "csrf_token": token})
+    cid = re.search(r'href="/children/([0-9a-f-]+)"', client.get("/dashboard").text).group(1)
+    page = client.post(f"/children/{cid}/pairing", data={"csrf_token": token})
+    assert page.status_code == 200
+    code = re.search(r"OGK1-[A-Za-z0-9_-]+", page.text).group(0)
+    info = parse_connect_code(code)
+    assert info["pin"] == pin and info["server"].startswith("https://") and len(info["code"]) == 8
+    assert info["code"] in page.text                      # the 8-character code stays visible (the assignment's enrolment code)
+    assert "localhost" in page.text or "127.0.0.1" in page.text or "testserver" in page.text

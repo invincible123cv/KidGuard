@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import ValidationError
@@ -22,6 +24,7 @@ from ..services.audit import audit_to_dict, write_audit
 from ..services.children import (create_child, create_child_login, decide_request, dispatch_commands, push_commands,
                                  revoke_device_and_notify, save_policy_and_notify)
 from ..services.commands import latency_rows
+from ..services.connect_code import make_connect_code
 from ..services.devices import create_pairing_code
 from ..services.pin import cert_fingerprint
 from ..services.policy_service import (editable_part, latest_policy_row, load_default_profile, policy_content)
@@ -235,8 +238,12 @@ def pairing(child_id: str, request: Request, parent: ParentOnly, db: DbDep, sett
     child = access.get_child_for(db, parent, child_id, write=True)
     code, row = create_pairing_code(db, settings, parent=parent, child=child, ip=client_ip(request, settings))
     db.commit()
-    return render(request, "pairing.html", {"child": child, "code": code, "expires": row.expires_at,
-                                            "pin": cert_fingerprint(settings.cert_file)})
+    pin = cert_fingerprint(settings.cert_file)
+    server_url = "https://" + request.url.netloc                # the address the parent used to open this page; agents only speak https
+    local = urlsplit(server_url).hostname in ("localhost", "127.0.0.1", "::1")
+    return render(request, "pairing.html", {"child": child, "code": code, "expires": row.expires_at, "pin": pin,
+                                            "server_url": server_url, "is_local": local,
+                                            "connect_code": make_connect_code(server_url, code, pin) if pin else ""})
 
 
 @router.post("/children/{child_id}/child-login", dependencies=[CsrfDep])
