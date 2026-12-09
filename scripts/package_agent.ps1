@@ -1,6 +1,7 @@
-<#
+﻿<#
   Builds dist\OpenGuardKids-Agent.zip: the .exe files + install scripts + data lists, in the same layout as the repo,
-  so the zip can be unpacked anywhere and  .\scripts\install_service.ps1  works WITHOUT the project (no Python, no pip).
+  so the zip can be unpacked anywhere on the CHILD'S computer and installed with a double-click on Cai-dat.cmd
+  (or  .\scripts\install_service.ps1 ...) WITHOUT the project: no Python, no pip.
   Run  .\scripts\build_agent.ps1  first.
 #>
 $ErrorActionPreference = "Stop"
@@ -14,28 +15,34 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ("ogk-pack-" + [guid]::NewGuid().T
 $pkg = Join-Path $stage "OpenGuardKids-Agent"
 New-Item -ItemType Directory -Path "$pkg\scripts", "$pkg\dist", "$pkg\data" | Out-Null
 foreach ($f in $exes) { Copy-Item (Join-Path $dist $f) "$pkg\dist" }
-foreach ($s in "install_service.ps1", "uninstall_service.ps1", "restore_dns.ps1") {
+foreach ($s in "install_service.ps1", "uninstall_service.ps1", "restore_dns.ps1", "Cai-dat.ps1") {
     $p = Join-Path $PSScriptRoot $s
     if (-not (Test-Path $p)) { throw "Missing scripts\$s" }
     Copy-Item $p "$pkg\scripts"
 }
+$launcher = Join-Path $PSScriptRoot "Cai-dat.cmd"
+if (-not (Test-Path $launcher)) { throw "Missing scripts\Cai-dat.cmd" }
+Copy-Item $launcher $pkg                      # the double-click file sits at the top of the unpacked folder
 Copy-Item (Join-Path $root "data\*") "$pkg\data"
 $kids = Join-Path $root "docs\PRIVACY_kids.md"
 if (Test-Path $kids) { Copy-Item $kids $pkg }
-@"
-OpenGuard Kids - agent installer (no Python needed)
+$readme = @"
+OpenGuard Kids - bộ cài cho máy tính của con (không cần Python)
 
-1. Unpack this folder anywhere on the CHILD'S computer.
-2. In the parent's dashboard open the child's page and click "Create pairing code" (the code lives 10 minutes).
-3. Open PowerShell AS ADMINISTRATOR in this folder and run (put in your own values):
+1. Giải nén thư mục này trên MÁY TÍNH CỦA CON (chuột phải vào file zip, chọn Extract All).
+2. Trên bảng điều khiển của phụ huynh, mở trang của con, bấm "Kết nối máy tính" và sao chép "mã kết nối" (bắt đầu bằng OGK1-).
+   Mã chỉ dùng một lần và hết hạn sau 10 phút.
+3. Trong thư mục vừa giải nén, bấm đúp vào  Cai-dat.cmd  (bấm Yes khi Windows hỏi quyền).
+4. Dán mã kết nối, chọn tài khoản Windows của con (tài khoản thường, không phải admin), làm theo hướng dẫn.
 
+Hãy nói với con về chương trình này (đọc PRIVACY_kids.md). Không cài lén. Không có chế độ ẩn.
+Gỡ cài đặt: PowerShell chạy bằng quyền Administrator, gõ  .\scripts\uninstall_service.ps1
+
+Dành cho người dùng nâng cao (một dòng lệnh thay cho bước 3 và 4), trong PowerShell Administrator tại thư mục này:
    Set-ExecutionPolicy -Scope Process Bypass -Force
-   .\scripts\install_service.ps1 -ChildUser <standard Windows account of the child> -Server https://<server>:8443 -Code "<CODE>" -ServerPin "sha256:<PIN>"
-
-The child must use a STANDARD Windows account (not an administrator).
-Tell the child what the program does (PRIVACY_kids.md). Do not install it secretly.
-Remove it:  .\scripts\uninstall_service.ps1
-"@ | Set-Content -Path "$pkg\README-INSTALL.txt" -Encoding ascii
+   .\scripts\install_service.ps1 -ChildUser <tài khoản của con> -Server https://<máy-chủ>:8443 -Code "<mã>" -ServerPin "sha256:<pin>"
+"@
+[IO.File]::WriteAllText("$pkg\README-INSTALL.txt", $readme, (New-Object System.Text.UTF8Encoding $true))
 $zip = Join-Path $dist "OpenGuardKids-Agent.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path $pkg -DestinationPath $zip
