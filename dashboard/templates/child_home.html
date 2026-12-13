@@ -1,47 +1,69 @@
 {% extends "base.html" %}
-{% block title %}Today I used... - OpenGuard Kids{% endblock %}
+{% set shell = "child" %}
+{% from "partials/ring.html" import ring %}
+{% from "partials/row_item.html" import row_item %}
+{% from "partials/bars.html" import week_bars %}
 {% from "partials/charts.html" import bars %}
+{% block title %}Hôm nay - OpenGuard Kids{% endblock %}
 {% block content %}
+{% set quota = ov.quota_today_minutes if ov else none %}
 <div class="kid">
-{% if preview %}<p class="badge warn">This is what {{ child.name }} sees.</p> <a href="/children/{{ child.id }}">&larr; Back</a>{% endif %}
-<h1>&#128075; Hi {{ child.name }}! Today I used...</h1>
+{% if preview %}<p class="preview-banner"><span class="status-pill is-low">Đây là màn hình Bé {{ child.name }} nhìn thấy.</span> <a href="/children/{{ child.id }}">&larr; Quay lại</a></p>{% endif %}
+<h1>Xin chào, {{ child.name }} <span aria-hidden="true">&#128075;</span></h1>
 
-<div class="grid two">
-  <section class="card">
-    <div class="emoji">&#9200;</div>
-    <div class="big">{{ r.today_seconds|duration }}</div>
-    <p>of computer time today</p>
-  </section>
-  <section class="card">
-    <div class="emoji">&#9203;</div>
-    <div class="big">{% if remaining is not none %}{{ remaining|duration }}{% else %}...{% endif %}</div>
-    <p>{% if remaining is not none %}left for today{% else %}I will tell you when the computer reports in{% endif %}</p>
-  </section>
+<section class="card hero" aria-labelledby="hero-title">
+  {{ ring(((remaining / (quota * 60)) if (quota and remaining is not none) else 0), (remaining|duration if remaining is not none else "..."), "Thời gian còn lại hôm nay") }}
+  <div class="hero-text">
+    <h2 id="hero-title">Thời gian dùng máy hôm nay</h2>
+    <p>Con đã dùng {{ r.today_seconds|duration }}{% if quota %} trong tổng {{ (quota * 60)|duration }} được phép{% endif %}. Phần mềm sẽ nhắc trước 10 phút khi sắp hết giờ để con kịp lưu bài.</p>
+    {% if remaining is none %}<p class="muted small">Máy sẽ báo khi kết nối.</p>{% endif %}
+  </div>
+</section>
+
+{% if ov %}
+<section class="card" aria-labelledby="today-title">
+  <h2 class="section-label" id="today-title">Hôm nay con được dùng</h2>
+  <ul class="row-list">
+    {{ row_item("Máy tính", ("Hôm nay: " ~ ov.ranges|join(", ")) if ov.ranges else "Hôm nay máy không được dùng", "computer", "web", ov.status, ov.status_class) }}
+    {% for g in ov.groups %}
+    {{ row_item(g.label, "Tối đa " ~ g.limit_minutes ~ " phút/ngày", g.icon, g.tone, g.status, g.status_class) }}
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="actions kid-actions">
+  <a class="button secondary" href="#report"><svg class="icon" aria-hidden="true"><use href="#i-chart"></use></svg>Báo cáo của con</a>
 </div>
 
-<section class="card">
-  <h2>&#127918; My apps this week</h2>
-  <ul>{% for a in r.top_apps[:5] %}<li>{{ a.name }}: {{ a.seconds|duration }}</li>{% else %}<li>Nothing yet.</li>{% endfor %}</ul>
-  <h2>&#127760; My websites this week</h2>
-  <ul>{% for d in r.top_domains[:5] %}<li>{{ d.name }} ({{ d.count }})</li>{% else %}<li>Nothing yet.</li>{% endfor %}</ul>
-  <h2>&#128683; Blocked</h2>
-  <p>{{ today_blocks }} today &middot; {{ r.blocks.total }} this week</p>
+<section id="report" aria-labelledby="rep-title">
+  <h2 class="section-label" id="rep-title">Báo cáo của con</h2>
+  <section class="card">
+    <h2>&#127918; Ứng dụng con dùng tuần này</h2>
+    <ul>{% for a in r.top_apps[:5] %}<li>{{ a.name }}: {{ a.seconds|duration }}</li>{% else %}<li>Chưa có gì.</li>{% endfor %}</ul>
+    <h2>&#127760; Website con vào tuần này</h2>
+    <ul>{% for d in r.top_domains[:5] %}<li>{{ d.name }} ({{ d.count }})</li>{% else %}<li>Chưa có gì.</li>{% endfor %}</ul>
+    <h2>&#128683; Đã bị chặn</h2>
+    <p>{{ today_blocks }} hôm nay &middot; {{ r.blocks.total }} tuần này</p>
+  </section>
+
+  <section class="card">
+    <h2>&#128197; 7 ngày vừa qua</h2>
+    {{ week_bars(r.per_day[-7:], "Thời gian dùng máy 7 ngày vừa qua") }}
+  </section>
 </section>
 
-<section class="card">
-  <h2>&#128197; My last 7 days</h2>
-  {{ bars(r.per_day, "day", "Screen time") }}
-</section>
-
-<section class="card log">
-  <h2>&#128220; Every time a rule was changed</h2>
-  <p class="muted">Your parent made these changes. Nothing is secret.</p>
+<section class="card log" id="log" aria-labelledby="log-title">
+  <h2 id="log-title">&#128220; Mọi lần quy tắc được thay đổi</h2>
+  <p class="muted">Bố/Mẹ đã thực hiện những thay đổi này. Không có gì là bí mật.</p>
   <ul>
-  {% for row in log %}<li><strong>{{ row.ts|dt }}</strong> &ndash; {{ row.by }}: {{ row.summary }}</li>
-  {% else %}<li>No changes yet.</li>{% endfor %}
+  {% for row in log %}<li><strong>{{ row.ts|dt }}</strong> &ndash; {{ row.by }}: {{ row.summary|audit_vi }}</li>
+  {% else %}<li>Chưa có thay đổi nào.</li>{% endfor %}
   </ul>
 </section>
 
-{% include "partials/what_is_recorded.html" %}
+<div id="recorded">{% include "partials/what_is_recorded.html" %}</div>
+
+<p class="kid-links small"><a href="/what-is-recorded">Mình đang bị ghi lại những gì?</a> &middot; <a href="#log">Mọi thay đổi quy tắc</a></p>
 </div>
 {% endblock %}

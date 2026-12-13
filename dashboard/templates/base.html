@@ -1,37 +1,69 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
   <title>{% block title %}OpenGuard Kids{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
-<body{% if csrf_token %} hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'{% endif %}>
-<header class="topbar">
-  <div class="wrap">
-    <a class="brand" href="/">&#128737; OpenGuard Kids</a>
-    {% if account %}
-    <nav class="nav" aria-label="Main">
-      {% if account.role == "parent" %}<a href="/dashboard">Family</a>{% endif %}
-      {% if account.role == "child_view" %}<a href="/child">Today</a>{% endif %}
-      {% if account.role == "admin" %}<a href="/admin">Admin</a>{% endif %}
-      <a href="/what-is-recorded">What is recorded</a>
-      {% if account.role == "parent" %}<a href="/account">Account</a>{% endif %}
-      <span class="muted small">{{ account.display_name }}</span>
-      <form method="post" action="/logout">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="secondary" type="submit">Log out</button>
-      </form>
-    </nav>
-    {% endif %}
-  </div>
-</header>
-<main class="wrap">
-  <div id="flash" role="status" aria-live="polite">{% include "partials/flash.html" %}</div>
-  {% block content %}{% endblock %}
-</main>
+{#- Which shell? A child template may force one with {% set shell = "plain" %} (before its blocks).
+    Default: parent + a child in context -> sidebar shell; child_view role -> child shell; everything else -> plain. -#}
+{%- set role = account.role if account else none -%}
+{%- if shell is not defined or not shell -%}
+  {%- if role == "parent" and child is defined and child -%}{%- set shell = "parent" -%}
+  {%- elif role == "child_view" -%}{%- set shell = "child" -%}
+  {%- else -%}{%- set shell = "plain" -%}{%- endif -%}
+{%- endif -%}
+<body class="shell-{{ shell }}"{% if csrf_token %} hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'{% endif %}>
+{% include "partials/icons.html" %}
+<a class="skip" href="#main">Bỏ qua, tới nội dung chính</a>
+{% if shell == "parent" %}
+<div class="shell">
+  {% include "partials/sidebar.html" %}
+  <main id="main" class="content">
+{% else %}
+  {% if shell == "child" %}
+  <header class="kidbar">
+    <div class="wrap">
+      <a class="brand" href="/child"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>OpenGuard Kids</a>
+      <nav class="nav" aria-label="Menu">
+        {% if role == "child_view" %}<a href="/child">Hôm nay</a>{% endif %}
+        <a href="/what-is-recorded"{% if nav_active|default("") == "recorded" %} aria-current="page"{% endif %}>Mình đang bị ghi lại những gì?</a>
+        <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn-ghost" type="submit">Đăng xuất</button></form>
+      </nav>
+    </div>
+  </header>
+  {% else %}
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="/"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>OpenGuard Kids</a>
+      {% if account %}
+      <nav class="nav" aria-label="Menu chính">
+        {% if role == "parent" %}<a href="/dashboard"{% if nav_active|default("") == "family" %} aria-current="page"{% endif %}>Gia đình</a>{% endif %}
+        {% if role == "admin" %}<a href="/admin"{% if nav_active|default("") == "admin" %} aria-current="page"{% endif %}>Quản trị</a>{% endif %}
+        <a href="/what-is-recorded"{% if nav_active|default("") == "recorded" %} aria-current="page"{% endif %}>Dữ liệu được ghi lại</a>
+        {% if role == "parent" %}<a href="/account"{% if nav_active|default("") == "account" %} aria-current="page"{% endif %}>Tài khoản</a>{% endif %}
+        <span class="muted small who">{{ account.display_name }}</span>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="secondary" type="submit">Đăng xuất</button>
+        </form>
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+  {% endif %}
+  <main id="main" class="wrap">
+{% endif %}
+    <div id="flash" role="status" aria-live="polite">{% include "partials/flash.html" %}</div>
+    {% block content %}{% endblock %}
+  </main>
+{% if shell == "parent" %}
+</div>
+{% endif %}
 </body>
 </html>

@@ -1,0 +1,37 @@
+{# Parent shell sidebar. Needs: child, account, csrf_token. Optional: pending_count (badge), nav_active
+   (overview | apps | web | reports | requests | remote | profile). Links to sections of the same page use #anchors. #}
+{% set cid = child.id %}
+{% set active = nav_active|default("") %}
+{% set pending_n = pending_count|default(0) %}
+{% set items = [
+  ("overview", "/children/" ~ cid, "overview", "Tổng quan"),
+  ("apps", "/children/" ~ cid ~ "/policy#apps", "apps", "Ứng dụng & Khung giờ"),
+  ("web", "/children/" ~ cid ~ "/policy#web", "web", "Lọc web"),
+  ("reports", "/children/" ~ cid ~ "/reports", "chart", "Báo cáo"),
+  ("requests", "/children/" ~ cid ~ "/requests", "inbox", "Yêu cầu"),
+  ("remote", "/children/" ~ cid ~ "#remote", "remote", "Điều khiển từ xa"),
+  ("profile", "/children/" ~ cid ~ "#profile", "user", "Hồ sơ & Độ tuổi"),
+] %}
+<aside class="sidebar" aria-label="Menu của bé {{ child.name }}">
+  <a class="profile-chip" href="/dashboard" title="Gia đình (đổi sang bé khác)">
+    <span class="avatar" aria-hidden="true">{{ child.name|initials }}</span>
+    <span class="who"><strong>Bé {{ child.name }}</strong><span>{% if child.age %}{{ child.age }} tuổi{% else %}Gia đình{% endif %}</span></span>
+  </a>
+  <nav class="side-nav" aria-label="Các mục chính">
+    {% for key, href, icon, label in items %}
+    <a class="nav-item" href="{{ href }}"{% if key == active %} aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg><span>{{ label }}</span>
+      {% if key == "requests" and pending_n %}<span class="badge-count" aria-label="{{ pending_n }} yêu cầu đang chờ">{{ pending_n }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </nav>
+  <div class="side-foot">
+    <a href="/dashboard"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>Gia đình</a>
+    <a href="/what-is-recorded"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>Dữ liệu được ghi lại</a>
+    <a href="/account"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>Tài khoản</a>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" title="Đăng xuất khỏi tài khoản {{ account.display_name }}"><svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>Đăng xuất</button>
+    </form>
+  </div>
+</aside>

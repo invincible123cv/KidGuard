@@ -1,16 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Log in - OpenGuard Kids{% endblock %}
+{% block title %}Đăng nhập - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Log in</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form class="card" method="post" action="/login">
-  <label for="login">Email (or your child login name)</label>
-  <input id="login" name="login" type="text" autocomplete="username" required autofocus>
-  <label for="password">Password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" required>
-  <label for="totp">Two-factor code <span class="muted small">(only if you turned it on)</span></label>
-  <input id="totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-  <p><button type="submit">Log in</button></p>
-</form>
-{% if allow_registration %}<p>New here? <a href="/register">Create a parent account</a>.</p>{% endif %}
+<div class="auth">
+  <h1>Đăng nhập</h1>
+  {% if error %}<p class="error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>{{ error }}</span></p>{% endif %}
+  <form class="card" method="post" action="/login">
+    <label for="login">Email (hoặc tên đăng nhập của con)</label>
+    <input id="login" name="login" type="text" autocomplete="username" required autofocus>
+    <label for="password">Mật khẩu</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <label for="totp">Mã xác thực hai bước <span class="muted small">(chỉ cần nếu bạn đã bật)</span></label>
+    <input id="totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+    <p><button class="btn-block" type="submit">Đăng nhập</button></p>
+  </form>
+  {% if allow_registration %}<p>Mới dùng lần đầu? <a href="/register">Tạo tài khoản phụ huynh</a>.</p>{% endif %}
+</div>
 {% endblock %}

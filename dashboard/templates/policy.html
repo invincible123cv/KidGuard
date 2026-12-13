@@ -1,113 +1,138 @@
 {% extends "base.html" %}
-{% block title %}Rules for {{ child.name }} - OpenGuard Kids{% endblock %}
+{% set nav_active = "apps" %}
+{% from "partials/segmented.html" import segmented %}
+{% from "partials/switch.html" import switch %}
+{% block title %}Quy tắc của Bé {{ child.name }} - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Rules for {{ child.name }}</h1>
-<p><a href="/children/{{ child.id }}">&larr; Back</a> &middot; version {{ p.version }}, last changed by {{ p.set_by }}</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% set editable = account.role == "parent" %}
+{% set day_long = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"] %}
+{% set day_short = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] %}
+<div class="page-head">
+  <h1>Quy tắc của Bé {{ child.name }}</h1>
+  <p><a href="{{ '/child' if account.role == 'child_view' else '/children/' ~ child.id }}">&larr; Quay lại</a> &middot; phiên bản {{ p.version }}, thay đổi gần nhất bởi {{ p.set_by }}</p>
+</div>
+{% if error %}<p class="error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>{{ error }}</span></p>{% endif %}
 
+<nav class="tabs" data-view-tabs aria-label="Nhóm quy tắc">
+  <a href="#apps">Ứng dụng &amp; Khung giờ</a>
+  <a href="#web">Lọc web</a>
+</nav>
+
+{# ONE form for every setting: the server saves the whole policy from a single POST. #}
 <form method="post" action="/children/{{ child.id }}/policy">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div data-views>
 
-  <section class="card" aria-labelledby="q-title">
-    <h2 id="q-title">Daily time limit</h2>
-    <div class="inline">
-      <div><label for="weekday_minutes">School days (Mon-Fri), minutes</label>
-        <input id="weekday_minutes" name="weekday_minutes" type="number" min="0" max="1440" value="{{ p.quota.weekday_minutes }}" required></div>
-      <div><label for="weekend_minutes">Weekend (Sat-Sun), minutes</label>
-        <input id="weekend_minutes" name="weekend_minutes" type="number" min="0" max="1440" value="{{ p.quota.weekend_minutes }}" required></div>
-    </div>
-    <p class="small muted">Time counts only while the computer is unlocked and being used (no input for 5 minutes pauses the clock). Warnings appear 10, 5 and 1 minute before the lock.</p>
-  </section>
+  <section id="apps" data-view="apps" aria-label="Ứng dụng và khung giờ">
+    <section class="card" aria-labelledby="q-title">
+      <h2 id="q-title">Giới hạn thời gian mỗi ngày</h2>
+      <div class="field-row">
+        <div><label for="weekday_minutes">Ngày đi học (T2-T6), số phút</label>
+          <input id="weekday_minutes" name="weekday_minutes" type="number" min="0" max="1440" value="{{ p.quota.weekday_minutes }}" required></div>
+        <div><label for="weekend_minutes">Cuối tuần (T7-CN), số phút</label>
+          <input id="weekend_minutes" name="weekend_minutes" type="number" min="0" max="1440" value="{{ p.quota.weekend_minutes }}" required></div>
+      </div>
+      <p class="small muted">Thời gian chỉ được tính khi máy đang mở khóa và đang được dùng (không thao tác trong 5 phút thì đồng hồ tạm dừng). Máy sẽ nhắc trước 10, 5 và 1 phút khi sắp khóa.</p>
+    </section>
 
-  <section class="card" aria-labelledby="s-title">
-    <h2 id="s-title">Allowed hours <span class="muted small">({{ p.timezone }})</span></h2>
-    <p class="small muted">Click or drag to paint. <span class="legend"><span class="a"></span>allowed<span class="b"></span>blocked</span>. Outside allowed hours the computer locks within 5 seconds.</p>
-    <div class="actions">
-      <button type="submit" class="secondary preset-btn" name="preset" value="school_nights" data-preset="school_nights" formaction="/children/{{ child.id }}/policy/preset">School nights (Mon-Fri 16:00-20:00)</button>
-      <button type="submit" class="secondary preset-btn" name="preset" value="weekend" data-preset="weekend" formaction="/children/{{ child.id }}/policy/preset">Weekend (Sat-Sun 08:00-22:00)</button>
-      <button type="submit" class="secondary preset-btn" name="preset" value="all" data-preset="all" formaction="/children/{{ child.id }}/policy/preset">All allowed</button>
-    </div>
-    <p class="small muted">Without JavaScript the preset buttons save immediately; with JavaScript they only fill the grid.</p>
-    <div class="grid-scroll">
-    <table class="sched" data-schedule-grid aria-label="Weekly schedule, 30-minute slots">
-      <thead><tr><th></th>{% for h in range(24) %}<th class="hour" colspan="2">{{ "%02d"|format(h) if h % 3 == 0 else "" }}</th>{% endfor %}</tr></thead>
-      <tbody>
-      {% for d in range(7) %}
-        <tr><th class="day" scope="row">{{ days[d] }}</th>
-        {% for i in range(48) %}
-          <td class="slot"><label><input type="checkbox" name="slot_{{ d }}_{{ i }}" value="1" {% if p.schedule[d][i] == "1" %}checked{% endif %}
-              aria-label="{{ days[d] }} {{ '%02d:%02d'|format(i // 2, (i % 2) * 30) }}"><span class="cell" title="{{ days[d] }} {{ '%02d:%02d'|format(i // 2, (i % 2) * 30) }}"></span></label></td>
+    <section class="card" aria-labelledby="s-title">
+      <h2 id="s-title">Khung giờ được phép <span class="muted small">({{ p.timezone }})</span></h2>
+      <p class="small muted">Bấm hoặc kéo để tô. <span class="legend"><span class="a"></span>được phép<span class="b"></span>bị chặn</span>. Ngoài khung giờ được phép, máy sẽ khóa trong vòng 5 giây.</p>
+      <div class="actions">
+        <button type="submit" class="secondary preset-btn" name="preset" value="school_nights" data-preset="school_nights" formaction="/children/{{ child.id }}/policy/preset">Ngày đi học (T2-T6 16:00-20:00)</button>
+        <button type="submit" class="secondary preset-btn" name="preset" value="weekend" data-preset="weekend" formaction="/children/{{ child.id }}/policy/preset">Cuối tuần (T7-CN 08:00-22:00)</button>
+        <button type="submit" class="secondary preset-btn" name="preset" value="all" data-preset="all" formaction="/children/{{ child.id }}/policy/preset">Cho phép cả ngày</button>
+      </div>
+      <p class="small muted">Khi tắt JavaScript, các nút mẫu sẽ lưu ngay; khi bật JavaScript, chúng chỉ tô sẵn vào lưới.</p>
+      <div class="grid-scroll">
+      <table class="sched" data-schedule-grid aria-label="Lịch tuần, mỗi ô 30 phút">
+        <thead><tr><th></th>{% for h in range(24) %}<th class="hour" colspan="2">{{ "%02d"|format(h) if h % 3 == 0 else "" }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for d in range(7) %}
+          <tr><th class="day" scope="row"><span aria-hidden="true">{{ day_short[d] }}</span><span class="sr-only">{{ day_long[d] }}</span></th>
+          {% for i in range(48) %}
+            <td class="slot"><label><input type="checkbox" name="slot_{{ d }}_{{ i }}" value="1" {% if p.schedule[d][i] == "1" %}checked{% endif %}
+                aria-label="{{ day_long[d] }} {{ '%02d:%02d'|format(i // 2, (i % 2) * 30) }}"><span class="cell" title="{{ day_long[d] }} {{ '%02d:%02d'|format(i // 2, (i % 2) * 30) }}"></span></label></td>
+          {% endfor %}
+          </tr>
         {% endfor %}
-        </tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="app-title">
+      <h2 id="app-title">Quy tắc ứng dụng</h2>
+      <p class="small muted">Nhận diện chương trình theo SHA-256 (không đổi khi đổi tên tệp) và/hoặc tên tệp. Để trống tên để xóa dòng.</p>
+      <input type="hidden" name="app_count" value="{{ app_count }}">
+      <div class="table-wrap"><table class="stack">
+        <thead><tr><th>Tên</th><th>SHA-256 (cách nhau bằng dấu phẩy)</th><th>Tên tệp</th><th>Hành động</th><th>Nhóm</th><th>Lý do (hiện cho con)</th></tr></thead>
+        <tbody>
+        {% for a in app_rows %}
+          <tr>
+            <td data-label="Tên"><input type="text" name="app_name_{{ loop.index0 }}" value="{{ a.name }}" maxlength="60" aria-label="Tên ứng dụng"></td>
+            <td data-label="SHA-256"><input type="text" name="app_sha_{{ loop.index0 }}" value="{{ a.sha256|join(', ') }}" aria-label="SHA-256"></td>
+            <td data-label="Tên tệp"><input type="text" name="app_exe_{{ loop.index0 }}" value="{{ a.exe_names|join(', ') }}" aria-label="Tên tệp"></td>
+            <td data-label="Hành động"><select name="app_action_{{ loop.index0 }}" aria-label="Hành động">
+                  <option value="block" {% if a.action == "block" %}selected{% endif %}>Chặn</option>
+                  <option value="allow" {% if a.action == "allow" %}selected{% endif %}>Cho phép</option></select></td>
+            <td data-label="Nhóm"><input type="text" name="app_group_{{ loop.index0 }}" value="{{ a.group or '' }}" maxlength="40" aria-label="Nhóm"></td>
+            <td data-label="Lý do"><input type="text" name="app_reason_{{ loop.index0 }}" value="{{ a.reason }}" maxlength="120" aria-label="Lý do hiện cho con"></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <label for="budgets">Ngân sách thời gian mỗi ngày theo nhóm ứng dụng (mỗi dòng một nhóm, ví dụ <span class="mono">games=45</span> là 45 phút)</label>
+      <textarea id="budgets" name="budgets">{{ budget_text }}</textarea>
+    </section>
+
+    <section class="card" aria-labelledby="o-title">
+      <h2 id="o-title">Khi máy mất kết nối</h2>
+      <label for="offline_expiry_days">Nếu máy tính không liên lạc được với máy chủ trong số ngày này, quy tắc sẽ ngừng áp dụng (fail-open)</label>
+      <input id="offline_expiry_days" name="offline_expiry_days" type="number" min="1" max="60" value="{{ p.offline_expiry_days }}">
+      <p class="small muted">Trước đó, bộ quy tắc đã lưu gần nhất vẫn tiếp tục hoạt động khi ngoại tuyến.</p>
+    </section>
+  </section>
+
+  <section id="web" data-view="web" aria-label="Lọc web">
+    <div class="page-head">
+      <h2>Lọc web theo danh mục</h2>
+      <p>Bảo vệ con khỏi nội dung độc hại bằng cách chọn theo danh mục hoặc tên miền. Không giải mã HTTPS, không lưu lịch sử từng URL.</p>
+    </div>
+    <section class="card" aria-labelledby="cat-title">
+      <h2 class="section-label" id="cat-title">Danh mục nội dung</h2>
+      {% for c in categories %}
+      {% set cur = "block" if p.categories[c] == "block" else "allow" %}
+      <div class="filter-row">
+        <span class="name" id="lbl_cat_{{ c }}">{{ c|category_vi }}</span>
+        {{ segmented("cat_" ~ c, cur, c|category_vi, [("block", "Chặn", "block"), ("allow", "Cho phép", "allow")]) }}
+      </div>
       {% endfor %}
-      </tbody>
-    </table>
-    </div>
+      <p class="small muted">Chặn một trang cũng chặn mọi tên miền con của nó (chặn example.com là chặn cả a.b.example.com). Con sẽ thấy thông báo rõ ràng khi một trang bị chặn.</p>
+      <div class="actions">
+        <button type="submit" class="secondary" formaction="/children/{{ child.id }}/policy/default-profile" data-confirm="Thay TẤT CẢ quy tắc bằng hồ sơ mặc định cho lứa tuổi 6-11?">Áp dụng hồ sơ mặc định (6-11 tuổi)</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="ss-title">
+      <h2 class="section-label" id="ss-title">Tìm kiếm an toàn</h2>
+      <div>{{ switch("safesearch", "safesearch", p.safesearch, "SafeSearch & YouTube chế độ hạn chế") }}</div>
+      <div>{{ switch("block_doh", "block_doh", p.block_doh, "Chặn vượt rào bằng DNS riêng (DNS-over-HTTPS)") }}</div>
+    </section>
+
+    <details class="card advanced"{% if block_text or allow_text or exempt_text %} open{% endif %}>
+      <summary>Nâng cao: quy tắc theo tên miền</summary>
+      <p class="small muted">Mỗi dòng một mục: <span class="mono">example.com</span> hoặc <span class="mono">example.com # lý do</span>. Chỉ ghi tên miền, không ghi địa chỉ đầy đủ. Quy tắc cụ thể hơn sẽ thắng.</p>
+      <label for="block_domains">Luôn chặn</label>
+      <textarea id="block_domains" name="block_domains">{{ block_text }}</textarea>
+      <label for="allow_domains">Luôn cho phép (ưu tiên hơn quy tắc danh mục)</label>
+      <textarea id="allow_domains" name="allow_domains">{{ allow_text }}</textarea>
+      <label for="exempt_domains">Không bao giờ chặn và không ghi lại (đường dây hỗ trợ, trường học, khẩn cấp)</label>
+      <textarea id="exempt_domains" name="exempt_domains">{{ exempt_text }}</textarea>
+    </details>
   </section>
 
-  <section class="card" aria-labelledby="cat-title">
-    <h2 id="cat-title">Website categories</h2>
-    <div class="actions">
-      <button type="submit" class="secondary" formaction="/children/{{ child.id }}/policy/default-profile" data-confirm="Replace ALL rules with the default profile for ages 6-11?">Apply default profile (ages 6-11)</button>
-    </div>
-    <div class="grid three">
-    {% for c in categories %}
-      <div><label for="cat_{{ c }}">{{ c.replace("_", " ")|capitalize }}</label>
-        <select id="cat_{{ c }}" name="cat_{{ c }}">
-          <option value="allow" {% if p.categories[c] == "allow" %}selected{% endif %}>Allow</option>
-          <option value="block" {% if p.categories[c] == "block" %}selected{% endif %}>Block</option>
-        </select></div>
-    {% endfor %}
-    </div>
-    <p class="small muted">Blocking a site also blocks all of its subdomains (blocking example.com blocks a.b.example.com). Blocked sites show the child a clear message.</p>
-  </section>
-
-  <section class="card" aria-labelledby="dom-title">
-    <h2 id="dom-title">Website rules</h2>
-    <p class="small muted">One per line: <span class="mono">example.com</span> or <span class="mono">example.com # reason</span>. Domain names only, no full addresses. A more specific rule wins.</p>
-    <label for="block_domains">Always block</label>
-    <textarea id="block_domains" name="block_domains">{{ block_text }}</textarea>
-    <label for="allow_domains">Always allow (beats category rules)</label>
-    <textarea id="allow_domains" name="allow_domains">{{ allow_text }}</textarea>
-    <label for="exempt_domains">Never block and never record (help lines, school, emergency)</label>
-    <textarea id="exempt_domains" name="exempt_domains">{{ exempt_text }}</textarea>
-  </section>
-
-  <section class="card" aria-labelledby="app-title">
-    <h2 id="app-title">App rules</h2>
-    <p class="small muted">Match by the program's SHA-256 (survives renaming) and/or its file name. Leave the name empty to remove a row.</p>
-    <input type="hidden" name="app_count" value="{{ app_count }}">
-    <div class="table-wrap"><table>
-      <thead><tr><th>Name</th><th>SHA-256 (comma separated)</th><th>File names</th><th>Action</th><th>Group</th><th>Reason</th></tr></thead>
-      <tbody>
-      {% for a in app_rows %}
-        <tr>
-          <td><input type="text" name="app_name_{{ loop.index0 }}" value="{{ a.name }}" maxlength="60" aria-label="App name"></td>
-          <td><input type="text" name="app_sha_{{ loop.index0 }}" value="{{ a.sha256|join(', ') }}" aria-label="SHA-256"></td>
-          <td><input type="text" name="app_exe_{{ loop.index0 }}" value="{{ a.exe_names|join(', ') }}" aria-label="File names"></td>
-          <td><select name="app_action_{{ loop.index0 }}" aria-label="Action">
-                <option value="block" {% if a.action == "block" %}selected{% endif %}>Block</option>
-                <option value="allow" {% if a.action == "allow" %}selected{% endif %}>Allow</option></select></td>
-          <td><input type="text" name="app_group_{{ loop.index0 }}" value="{{ a.group or '' }}" maxlength="40" aria-label="Group"></td>
-          <td><input type="text" name="app_reason_{{ loop.index0 }}" value="{{ a.reason }}" maxlength="120" aria-label="Reason shown to the child"></td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
-    <label for="budgets">Daily budgets per app group (one per line, e.g. <span class="mono">games=45</span> minutes)</label>
-    <textarea id="budgets" name="budgets">{{ budget_text }}</textarea>
-  </section>
-
-  <section class="card" aria-labelledby="o-title">
-    <h2 id="o-title">Other</h2>
-    <div class="inline"><input id="safesearch" type="checkbox" name="safesearch" value="1" {% if p.safesearch %}checked{% endif %}><label for="safesearch">Force Safe Search on major search engines</label></div>
-    <div class="inline"><input id="block_doh" type="checkbox" name="block_doh" value="1" {% if p.block_doh %}checked{% endif %}><label for="block_doh">Block private-DNS (DNS-over-HTTPS) bypass</label></div>
-    <label for="offline_expiry_days">If the computer cannot reach this server for this many days, rules stop (fail-open)</label>
-    <input id="offline_expiry_days" name="offline_expiry_days" type="number" min="1" max="60" value="{{ p.offline_expiry_days }}">
-    <p class="small muted">Until then the last saved rules keep working offline.</p>
-  </section>
-
-  {% if editable %}<p><button type="submit">Save rules</button></p>{% endif %}
+  </div>
+  {% if editable %}<div class="savebar"><button type="submit">Lưu quy tắc</button></div>{% endif %}
 </form>
 {% endblock %}

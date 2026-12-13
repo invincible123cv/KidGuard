@@ -1,20 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Pairing code - OpenGuard Kids{% endblock %}
+{% set nav_active = "remote" %}
+{% block title %}Mã ghép nối - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Connect {{ child.name }}'s computer</h1>
+<div class="page-head"><h1>Kết nối máy tính của Bé {{ child.name }}</h1></div>
 <section class="card">
-  <p>Type this code into the installer on {{ child.name }}'s computer. It works <strong>once</strong> and expires at {{ expires|dt }} (10 minutes).</p>
-  <p><span class="code" aria-label="Pairing code">{{ code }}</span></p>
-  <p>This is your consent that this computer is managed. {{ child.name }} will see a shield icon and a message when it starts. There is no hidden mode.</p>
-  <h2>Installer command</h2>
+  <p>Nhập mã này vào trình cài đặt trên máy tính của {{ child.name }}. Mã chỉ dùng được <strong>một lần</strong> và hết hạn lúc {{ expires|dt }} (10 phút).</p>
+  <p><span class="code" aria-label="Mã ghép nối">{{ code }}</span></p>
+  <p>Việc này thể hiện sự đồng ý của bạn rằng máy tính này được quản lý. {{ child.name }} sẽ thấy biểu tượng khiên và một thông báo khi máy khởi động. Không có chế độ ẩn.</p>
+  <h2>Lệnh cài đặt</h2>
   {% if pin %}
-  <p class="small muted">The server certificate fingerprint ("pin") makes sure the agent talks to <em>this</em> server only.</p>
-  <p class="small muted">Run in an <strong>elevated</strong> PowerShell on the child's computer, from the project's <span class="mono">scripts</span> folder. Replace <span class="mono">&lt;this-server&gt;</span> with this server's address <em>as the child's computer sees it</em> (not "localhost"), and <span class="mono">kid1</span> with a <strong>standard (non-admin)</strong> Windows account.</p>
+  <p class="small muted">Dấu vân tay chứng chỉ máy chủ (&ldquo;pin&rdquo;) đảm bảo phần mềm trên máy chỉ nói chuyện với <em>đúng máy chủ này</em>.</p>
+  <p class="small muted">Chạy trong PowerShell <strong>quyền quản trị</strong> trên máy của con, từ thư mục <span class="mono">scripts</span> của dự án. Thay <span class="mono">&lt;this-server&gt;</span> bằng địa chỉ máy chủ <em>như máy của con nhìn thấy</em> (không phải &ldquo;localhost&rdquo;), và <span class="mono">kid1</span> bằng một tài khoản Windows <strong>thường (không phải quản trị)</strong>.</p>
   <p class="mono">.\install_service.ps1 -ChildUser kid1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }} -ScriptMode</p>
-  <p class="small muted">Or, with the <span class="mono">install_vm.ps1</span> wrapper (creates the account if missing): <span class="mono">.\install_vm.ps1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }}</span></p>
+  <p class="small muted">Hoặc dùng <span class="mono">install_vm.ps1</span> (tự tạo tài khoản nếu chưa có): <span class="mono">.\install_vm.ps1 -Server https://&lt;this-server&gt;:8443 -Code {{ code }} -ServerPin {{ pin }}</span></p>
   {% else %}
-  <p class="error">This server is running without a TLS certificate, so there is no pin. Run <span class="mono">python tools/gen_certs.py</span> and restart the server.</p>
+  <p class="error">Máy chủ đang chạy không có chứng chỉ TLS nên không có pin. Hãy chạy <span class="mono">python tools/gen_certs.py</span> rồi khởi động lại máy chủ.</p>
   {% endif %}
-  <p><a class="button secondary" href="/children/{{ child.id }}">Back</a></p>
+  <p><a class="button secondary" href="/children/{{ child.id }}#remote">Quay lại</a></p>
 </section>
 {% endblock %}

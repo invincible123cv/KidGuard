@@ -1,0 +1,4 @@
+{# Checkbox toggle. Keeps the original id/name/value="1" so the form parser is unchanged. #}
+{% macro switch(id, name, checked, label) %}
+<label class="switch" for="{{ id }}"><input type="checkbox" id="{{ id }}" name="{{ name }}" value="1"{% if checked %} checked{% endif %}><span class="track" aria-hidden="true"></span><span>{{ label }}</span></label>
+{% endmacro %}

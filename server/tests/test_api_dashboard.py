@@ -34,7 +34,7 @@ def test_html_post_without_csrf_is_refused_and_bad_login_is_generic(client):
     client.post("/register", data={"display_name": "M", "email": "m@example.com", "password": PASSWORD})
     assert client.post("/children", data={"name": "X"}).status_code == 403
     r = client.post("/login", data={"login": "m@example.com", "password": "wrong password!"})
-    assert r.status_code == 401 and "Invalid credentials" in r.text
+    assert r.status_code == 401 and "Thông tin đăng nhập không đúng" in r.text
 
 
 def test_policy_form_roundtrip_creates_new_version_and_logs_it(client):
@@ -51,9 +51,9 @@ def test_policy_form_roundtrip_creates_new_version_and_logs_it(client):
     page = client.get(f"/children/{cid}/policy").text
     assert 'value="75"' in page and "example.com # demo" in page
     audit = client.get(f"/children/{cid}/audit").text
-    assert "Weekday limit: 120 -&gt; 75 min" in audit or "Weekday limit: 120 -> 75 min" in audit
+    assert "Giới hạn ngày đi học: 120 -&gt; 75 phút" in audit      # display-only translation; the stored summary stays English
     bad = client.post(f"/children/{cid}/policy", data=dict(form, weekday_minutes="abc"))
-    assert bad.status_code == 422 and "whole number" in bad.text
+    assert bad.status_code == 422 and "phải là số nguyên" in bad.text
     url_rule = client.post(f"/children/{cid}/policy", data=dict(form, block_domains="https://evil.example/path"))
     assert url_rule.status_code == 422
 
@@ -73,3 +73,28 @@ def test_other_parent_gets_404_page_for_foreign_child(client, other_client):
 def test_unauthenticated_dashboard_redirects_to_login(client):
     r = client.get("/dashboard", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_password_errors_have_vietnamese_text_for_the_html_form():
+    from openguard_server import security
+    from openguard_server.routers.dashboard import vi_form_error, vi_password_error
+    for pw in ("short", "x" * 500, "          ", "abcabcabcabc", "aaaaaaaaaaaa", "m@example.com"):
+        err = security.validate_password(pw, "m@example.com")
+        if err:
+            vi = vi_password_error(err)
+            assert vi != err and "Password" not in vi, err
+    assert vi_form_error("weekday minutes must be a whole number") == "Số phút ngày đi học phải là số nguyên."
+    assert vi_form_error("offline expiry days must be between 1 and 60") == "Số ngày chờ khi mất kết nối phải nằm trong khoảng 1 đến 60."
+
+
+def test_html_error_pages_are_vietnamese_but_the_json_api_is_unchanged(client):
+    from openguard_server import web_text
+    assert web_text.error_vi(404, "child not found") == "Không tìm thấy nội dung này."
+    assert web_text.error_vi(403, "read-only account").startswith("Tài khoản chỉ-xem")
+    assert web_text.error_vi(418, "some new english") == "Yêu cầu không thể thực hiện."
+    assert web_text.error_vi(500, "boom") == "Đã xảy ra lỗi. Hãy thử lại sau."
+    assert web_text.error_vi(422, "Tên bạn nhập không khớp. Chưa xóa gì cả.").startswith("Tên bạn nhập")   # already Vietnamese
+    html = client.get("/children/00000000-0000-0000-0000-000000000000/policy", follow_redirects=False)
+    api = client.get("/api/v1/parent/children/00000000-0000-0000-0000-000000000000/audit")
+    assert api.status_code in (401, 404) and "detail" in api.json()                 # JSON keeps {"error", "detail"} in English
+    assert html.status_code in (303, 404)

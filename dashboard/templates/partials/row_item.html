@@ -1,0 +1,9 @@
+{# One list row: icon tile + title/subtitle + right-aligned status pill. Put inside <ul class="row-list">.
+   tone: study | fun | game | web | muted. status_class: is-open | is-low | is-closed | is-blocked. #}
+{% macro row_item(title, sub=none, icon="apps", tone="", status=none, status_class="") %}
+<li class="row-item">
+  <span class="tile{{ ' tile-' ~ tone if tone }}" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg></span>
+  <div class="row-main"><div class="row-title">{{ title }}</div>{% if sub %}<div class="row-sub">{{ sub }}</div>{% endif %}</div>
+  {% if status %}<div class="row-end"><span class="status-pill {{ status_class }}">{{ status }}</span></div>{% endif %}
+</li>
+{% endmacro %}
