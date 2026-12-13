@@ -29,6 +29,22 @@ function Read-ConnectCode([string]$Text) {
     if ($code -notmatch '^[A-Z0-9]{8}$' -or $pin -notmatch '^sha256:[0-9a-f]{64}$') { throw $damaged }
     [pscustomobject]@{ Server = $server.TrimEnd("/"); Code = $code; Pin = $pin }
 }
+# Plain lower-case text for comparing answers: accents never matter ("có" = "co", "KHÔNG" = "khong").
+# The accented letters are replaced one by one (no dependence on Windows' Unicode normalisation).
+function ConvertTo-PlainAnswer([string]$Text) {
+    $t = ($Text + "").Trim().ToLowerInvariant()
+    $t = $t -replace '[óòỏõọôốồổỗộơớờởỡợ]', 'o' -replace '[ýỳỷỹỵ]', 'y' -replace '[íìỉĩị]', 'i' -replace '[áàảãạâấầẩẫậăắằẳẵặ]', 'a'
+    $t -replace '\p{Mn}', ''
+}
+# "co", "có", "c", "y", "yes" = yes.
+function Test-Yes([string]$Text) { (ConvertTo-PlainAnswer $Text) -in @("co", "c", "y", "yes") }
+# "C"/"có"/"y" -> "C", "K"/"không"/"n" -> "K", anything else -> "".
+function Get-Choice([string]$Text) {
+    $t = ConvertTo-PlainAnswer $Text
+    if ($t -in @("c", "co", "y", "yes")) { return "C" }
+    if ($t -in @("k", "khong", "n", "no")) { return "K" }
+    return ""
+}
 
 function Test-Admin {
     ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -80,13 +96,13 @@ function Main {
     # 3. consent + website filtering
     if (-not $ChildInformed) {
         Write-Host ""
-        $yes = Read-Host "Bước 3/3. Bạn đã nói với con về chương trình này chưa? Gõ CO để tiếp tục"
-        if ($yes.Trim().ToUpper() -notin @("CO", "CÓ")) { throw "Đã hủy. Hãy nói chuyện với con trước, rồi chạy lại." }
+            $yes = Read-Host "Bước 3/3. Bạn đã nói với con về chương trình này chưa? Gõ CO (hoặc Y) rồi nhấn Enter để tiếp tục; gõ KHONG để dừng"
+            if (-not (Test-Yes $yes)) { throw "Đã dừng vì bạn chưa xác nhận. Hãy nói chuyện với con trước, rồi chạy lại." }
     }
     $filter = $WebsiteFilter
     if (-not $filter) {
-        $filter = (Read-Host "Bật chặn website trên máy này? Gõ C (có) hoặc K (không). Chọn K nếu đây là máy bạn đang dùng để thử").Trim().ToUpper()
-        if ($filter -notin @("C", "K")) { throw "Lựa chọn không hợp lệ." }
+        $filter = Get-Choice (Read-Host "Bật chặn website trên máy này? Gõ C (có) hoặc K (không). Chọn K nếu đây là máy bạn đang dùng để thử")
+        if (-not $filter) { throw "Lựa chọn không hợp lệ. Hãy gõ C (có) hoặc K (không)." }
     }
 
     $params = @{ ChildUser = $user; Server = $info.Server; Code = $info.Code; ServerPin = $info.Pin }
