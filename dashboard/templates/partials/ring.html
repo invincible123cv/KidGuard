@@ -1,0 +1,12 @@
+{# Circular progress. fraction = 0..1 of the ring that is filled (use remaining/quota). label = text in the middle.
+   r=52 -> circumference 326.73. Presentation attributes only (no style=). #}
+{% macro ring(fraction, label, title="") %}
+{% set f = [[fraction or 0, 0]|max, 1]|min %}
+<div class="ring-wrap" role="img" aria-label="{{ title ~ ': ' if title }}{{ label }}">
+  <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+    <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+    <circle class="ring-fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)" stroke-dasharray="{{ '%.1f'|format(f * 326.73) }} 326.73"></circle>
+  </svg>
+  <span class="ring-label" aria-hidden="true">{{ label }}</span>
+</div>
+{% endmacro %}

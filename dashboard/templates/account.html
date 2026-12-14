@@ -1,32 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Account - OpenGuard Kids{% endblock %}
+{% set nav_active = "account" %}
+{% block title %}Tài khoản - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Your account</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="page-head"><h1>Tài khoản của bạn</h1></div>
+{% if error %}<p class="error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>{{ error }}</span></p>{% endif %}
 <section class="card">
-  <h2>Two-factor sign-in (optional)</h2>
-  <p>Status: <span class="badge {{ 'ok' if account.totp_enabled else '' }}">{{ "on" if account.totp_enabled else "off" }}</span></p>
+  <h2>Đăng nhập hai bước (tùy chọn)</h2>
+  <p>Trạng thái: <span class="badge {{ 'ok' if account.totp_enabled else '' }}">{{ "đang bật" if account.totp_enabled else "đang tắt" }}</span></p>
   {% if setup %}
-    <p>Add this secret to an authenticator app, then type the 6-digit code to switch it on.</p>
+    <p>Thêm mã bí mật này vào ứng dụng xác thực, rồi nhập mã 6 chữ số để bật.</p>
     <p class="mono">{{ setup.secret }}</p>
     <p class="small muted mono">{{ setup.uri }}</p>
     <form method="post" action="/account/totp/enable">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label for="code">6-digit code</label>
+      <label for="code">Mã 6 chữ số</label>
       <input id="code" name="code" type="text" inputmode="numeric" maxlength="10" autocomplete="one-time-code" required>
-      <p><button type="submit">Turn on</button></p>
+      <p><button type="submit">Bật</button></p>
     </form>
   {% elif account.totp_enabled %}
     <form method="post" action="/account/totp/disable">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label for="code">Current 6-digit code</label>
+      <label for="code">Mã 6 chữ số hiện tại</label>
       <input id="code" name="code" type="text" inputmode="numeric" maxlength="10" required>
-      <p><button class="danger" type="submit">Turn off</button></p>
+      <p><button class="danger" type="submit">Tắt</button></p>
     </form>
   {% else %}
     <form method="post" action="/account/totp/setup">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit">Set up</button>
+      <button type="submit">Thiết lập</button>
     </form>
   {% endif %}
 </section>

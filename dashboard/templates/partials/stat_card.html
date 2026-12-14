@@ -1,0 +1,10 @@
+{# Stat card. pct = 0-100 fills a progress bar (omit for none). tone: "" | "fun" | "weekend" | "study" | "game".
+   Usage: {% from "partials/stat_card.html" import stat_card %}{{ stat_card("Thời gian dùng máy hôm nay", "1g 45p", "2g", 88, icon="clock") }} #}
+{% macro stat_card(label, value, limit=none, pct=none, tone="", icon=none, href=none, link_text=none) %}
+<section class="stat-card">
+  <div class="stat-label">{% if icon %}<svg class="icon" aria-hidden="true"><use href="#i-{{ icon }}"></use></svg>{% endif %}<span>{{ label }}</span></div>
+  <div class="stat-value">{{ value }}{% if limit %}<span class="stat-limit">/ {{ limit }}</span>{% endif %}</div>
+  {% if pct is not none %}<progress class="{{ 'tone-' ~ tone if tone }}" max="100" value="{{ [[pct, 0]|max, 100]|min }}" aria-label="{{ label }}">{{ pct }}%</progress>{% endif %}
+  {% if href %}<a class="stat-link" href="{{ href }}">{{ link_text }}<svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>{% endif %}
+</section>
+{% endmacro %}

@@ -1,0 +1,9 @@
+{# Radio-based segmented control. Same name/values as the <select> it replaces.
+   options = [("block", "Chặn", "block"), ("allow", "Cho phép", "allow")]  (value, label, kind: block|allow|restrict) #}
+{% macro segmented(name, value, label, options) %}
+<div class="segmented" role="radiogroup" aria-label="{{ label }}">
+  {% for val, text, kind in options %}
+  <input type="radio" id="{{ name }}__{{ val }}" name="{{ name }}" value="{{ val }}"{% if value == val %} checked{% endif %}><label class="seg seg-{{ kind }}" for="{{ name }}__{{ val }}">{{ text }}</label>
+  {% endfor %}
+</div>
+{% endmacro %}

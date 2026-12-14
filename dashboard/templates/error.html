@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Problem - OpenGuard Kids{% endblock %}
+{% block title %}Có sự cố - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Something went wrong ({{ status }})</h1>
-<p class="error">{{ detail }}</p>
-<p><a href="/">Go back to the start</a></p>
+<div class="page-head"><h1>Đã xảy ra lỗi ({{ status }})</h1></div>
+<p class="error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg><span>{{ detail }}</span></p>
+<p><a href="/">Quay về trang đầu</a></p>
 {% endblock %}

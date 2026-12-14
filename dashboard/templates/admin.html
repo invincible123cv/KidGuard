@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Admin - OpenGuard Kids{% endblock %}
+{% set nav_active = "admin" %}
+{% block title %}Quản trị - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Administration</h1>
-<p class="muted">Administrators see counts only. They cannot read any family's data.</p>
+<div class="page-head"><h1>Quản trị</h1><p>Quản trị viên chỉ thấy số lượng. Không đọc được dữ liệu của bất kỳ gia đình nào.</p></div>
 <div class="grid three">
-  <div class="card"><div class="stat">{{ stats.parents }}</div>parents</div>
-  <div class="card"><div class="stat">{{ stats.children }}</div>children</div>
-  <div class="card"><div class="stat">{{ stats.devices }}</div>active computers</div>
+  <div class="card"><div class="stat">{{ stats.parents }}</div>phụ huynh</div>
+  <div class="card"><div class="stat">{{ stats.children }}</div>trẻ em</div>
+  <div class="card"><div class="stat">{{ stats.devices }}</div>máy tính đang hoạt động</div>
 </div>
 <form class="card" method="post" action="/admin/purge">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <p>Delete data older than the retention period now (it also runs every hour).</p>
-  <button type="submit">Run purge</button>
+  <p>Xóa ngay dữ liệu cũ hơn thời hạn lưu trữ (việc này cũng tự chạy mỗi giờ).</p>
+  <button type="submit">Chạy dọn dữ liệu</button>
 </form>
 {% endblock %}

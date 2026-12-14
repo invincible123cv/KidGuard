@@ -1,25 +1,30 @@
-<tr id="req-{{ r.id }}">
-  <td class="small">{{ r.created_at|dt }}</td>
-  <td>{% if r.kind == "more_time" %}More time ({{ (r.requested_seconds // 60) or 15 }} min){% else %}Unblock <strong>{{ r.subject }}</strong>{% endif %}</td>
-  <td>
-    {% if r.status == "pending" %}
-    <form method="post" action="/requests/{{ r.id }}/decision" hx-post="/requests/{{ r.id }}/decision" hx-target="#req-{{ r.id }}" hx-swap="outerHTML">
+{# One request. Also the HTMX swap target (hx-target="#req-ID", outerHTML) after Duyệt / Từ chối, so the root keeps id="req-ID". #}
+{% set mins = (r.requested_seconds // 60) or 15 %}
+<li class="row-item req-item" id="req-{{ r.id }}">
+  <span class="tile {{ 'tile-fun' if r.kind == 'more_time' else 'tile-web' }}" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-{{ 'clock' if r.kind == 'more_time' else 'web' }}"></use></svg></span>
+  <div class="row-main">
+    <div class="row-title">{% if r.kind == "more_time" %}Xin thêm {{ mins }} phút{% else %}Xin mở chặn <strong>{{ r.subject }}</strong>{% endif %}</div>
+    <div class="row-sub">{{ r.created_at|dt }}</div>
+    {% if r.status == "pending" and account.role == "parent" %}
+    <form class="decision" method="post" action="/requests/{{ r.id }}/decision" hx-post="/requests/{{ r.id }}/decision" hx-target="#req-{{ r.id }}" hx-swap="outerHTML">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label for="reply-{{ r.id }}" class="small">Reply (the child sees it)</label>
-      <input id="reply-{{ r.id }}" type="text" name="reply" maxlength="200">
-      {% if r.kind == "more_time" %}
-      <label for="min-{{ r.id }}" class="small">Minutes to give</label>
-      <input id="min-{{ r.id }}" type="number" name="minutes" min="1" max="240" value="{{ (r.requested_seconds // 60) or 15 }}">
-      {% endif %}
+      <div class="decision-fields">
+        <div><label for="reply-{{ r.id }}" class="small">Lời nhắn cho con (con sẽ đọc được)</label>
+          <input id="reply-{{ r.id }}" type="text" name="reply" maxlength="200"></div>
+        {% if r.kind == "more_time" %}
+        <div><label for="min-{{ r.id }}" class="small">Số phút cho thêm</label>
+          <input id="min-{{ r.id }}" type="number" name="minutes" min="1" max="240" value="{{ mins }}"></div>
+        {% endif %}
+      </div>
       <div class="actions">
-        <button type="submit" name="decision" value="approve">Approve</button>
-        <button type="submit" name="decision" value="deny" class="secondary">Deny</button>
+        <button type="submit" name="decision" value="approve">Duyệt</button>
+        <button type="submit" name="decision" value="deny" class="secondary">Từ chối</button>
       </div>
     </form>
-    {% else %}
-    <span class="badge {{ 'ok' if r.status == 'approved' else 'bad' }}">{{ r.status }}</span>
-    <span class="small muted">by {{ r.decided_by }} {{ r.decided_at|dt }}</span>
-    {% if r.reply %}<div class="small">"{{ r.reply }}"</div>{% endif %}
+    {% elif r.status != "pending" %}
+    <div class="small muted">bởi {{ r.decided_by }} &middot; {{ r.decided_at|dt }}</div>
+    {% if r.reply %}<div class="small">&ldquo;{{ r.reply }}&rdquo;</div>{% endif %}
     {% endif %}
-  </td>
-</tr>
+  </div>
+  <div class="row-end"><span class="status-pill {{ 'is-open' if r.status == 'approved' else ('is-blocked' if r.status == 'denied' else 'is-low') }}">{{ r.status|request_status_vi }}</span></div>
+</li>

@@ -1,66 +1,117 @@
 {% extends "base.html" %}
-{% block title %}Reports - OpenGuard Kids{% endblock %}
+{% set nav_active = "reports" %}
 {% from "partials/charts.html" import bars %}
+{% from "partials/row_item.html" import row_item %}
+{% block title %}Báo cáo - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>{{ child.name }}: reports</h1>
-<p><a href="/children/{{ child.id }}">&larr; Back</a>
-  &middot; Show last:
-  {% for d in (7, 14, 30, 90) %}{% if d == days %}<strong>{{ d }} days</strong>{% else %}<a href="?days={{ d }}">{{ d }} days</a>{% endif %}{% if not loop.last %} | {% endif %}{% endfor %}
-  &middot; <a href="/children/{{ child.id }}/export.csv">Download CSV</a></p>
+{% set groups_idx = app_groups|default({}) %}
+<div class="page-head">
+  <h1>Báo cáo</h1>
+  <p>Chỉ thống kê thời lượng tổng hợp. Bé {{ child.name }} cũng xem được chính báo cáo của mình để tự điều chỉnh.</p>
+</div>
+<div class="toolbar">
+  <nav class="range" aria-label="Khoảng thời gian">
+    {% for d in (7, 14, 30, 90) %}<a href="?days={{ d }}"{% if d == days %} aria-current="true"{% endif %}>{{ d }} ngày</a>{% endfor %}
+  </nav>
+  <a class="button secondary" href="/children/{{ child.id }}/export.csv"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>Tải CSV</a>
+</div>
+
+<div class="split">
+  <section class="card" aria-labelledby="a-title">
+    <h2 class="section-label" id="a-title">Top ứng dụng ({{ days }} ngày qua)</h2>
+    {% if r.top_apps %}
+    <ul class="row-list">
+    {% for a in r.top_apps %}
+      {% set key = a.name|lower %}
+      {% set g = groups_idx.get(key) or groups_idx.get(key.removesuffix(".exe")) %}
+      {% set tone = (g or "")|group_tone %}
+      <li class="row-item">
+        <span class="tile tile-{{ tone }}" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-apps"></use></svg></span>
+        <div class="row-main">
+          <div class="row-title">{{ a.name }}</div>
+          <div class="row-sub">{{ g|group_label if g else "Chưa phân nhóm" }} &middot; {{ a.sessions }} lần mở</div>
+          <progress class="{{ 'tone-' ~ tone if tone != 'web' }}" value="{{ a.seconds }}" max="{{ r.top_apps[0].seconds or 1 }}" aria-label="{{ a.name }}"></progress>
+        </div>
+        <div class="row-end"><strong>{{ a.seconds|duration }}</strong></div>
+      </li>
+    {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Chưa ghi nhận ứng dụng nào được dùng.</p>{% endif %}
+  </section>
+
+  <div>
+    {% if group_share|default([]) %}
+    <section class="card" aria-labelledby="g-title">
+      <h2 class="section-label" id="g-title">Phân bổ theo nhóm</h2>
+      <ul class="share-list">
+      {% for g in group_share %}
+        <li>
+          <div class="share-head"><span>{{ g.label }}</span><strong>{{ g.pct }}%</strong></div>
+          <progress class="{{ 'tone-' ~ g.tone if g.tone != 'web' }}" value="{{ g.pct }}" max="100" aria-label="{{ g.label }}"></progress>
+        </li>
+      {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <p class="notice"><svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg><span>Báo cáo không chứa ảnh hay nội dung bên trong ứng dụng, chỉ gồm thời lượng cùng tên ứng dụng và website. Dữ liệu tự xóa sau {{ retention_days|default(90) }} ngày.</span></p>
+  </div>
+</div>
 
 <section class="card" aria-labelledby="u-title">
-  <h2 id="u-title">Screen time per day</h2>
-  {{ bars(r.per_day, "day", "Screen time") }}
-  <p class="small muted">Total {{ r.total_seconds|duration }} in {{ days }} days.</p>
+  <h2 id="u-title">Thời gian dùng máy theo ngày</h2>
+  {{ bars(r.per_day, "day", "Thời gian dùng máy") }}
+  <p class="small muted">Tổng cộng {{ r.total_seconds|duration }} trong {{ days }} ngày.</p>
 </section>
 
 <section class="card" aria-labelledby="w-title">
-  <h2 id="w-title">Per week</h2>
-  {{ bars(r.weeks, "week", "Screen time") }}
-  <div class="table-wrap"><table>
-    <thead><tr><th>Week</th><th>Total</th><th>Average per day</th></tr></thead>
-    <tbody>{% for w in r.weeks %}<tr><td>{{ w.week }}</td><td>{{ w.seconds|duration }}</td><td>{{ w.avg_seconds|duration }}</td></tr>{% endfor %}</tbody>
+  <h2 id="w-title">Theo tuần</h2>
+  {{ bars(r.weeks, "week", "Thời gian dùng máy") }}
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Tuần</th><th>Tổng</th><th>Trung bình mỗi ngày</th></tr></thead>
+    <tbody>{% for w in r.weeks %}<tr><td data-label="Tuần">{{ w.week }}</td><td data-label="Tổng">{{ w.seconds|duration }}</td><td data-label="Trung bình mỗi ngày">{{ w.avg_seconds|duration }}</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
 
 <div class="grid two">
-  <section class="card" aria-labelledby="a-title">
-    <h2 id="a-title">Top 10 apps</h2>
-    <table class="list-bars"><tbody>
-    {% for a in r.top_apps %}
-      <tr><td>{{ a.name }}</td><td><progress value="{{ a.seconds }}" max="{{ r.top_apps[0].seconds or 1 }}" aria-label="{{ a.name }}"></progress><span class="small muted">{{ a.seconds|duration }} &middot; {{ a.sessions }}&times;</span></td></tr>
-    {% else %}<tr><td class="muted">No app use recorded yet.</td></tr>{% endfor %}
-    </tbody></table>
-  </section>
   <section class="card" aria-labelledby="d-title">
-    <h2 id="d-title">Top 10 websites <span class="muted small">(names only)</span></h2>
-    <table class="list-bars"><tbody>
+    <h2 id="d-title">Top 10 website <span class="muted small">(chỉ ghi tên)</span></h2>
+    {% if r.top_domains %}
+    <ul class="row-list">
     {% for d in r.top_domains %}
-      <tr><td>{{ d.name }}</td><td><progress value="{{ d.count }}" max="{{ r.top_domains[0].count or 1 }}" aria-label="{{ d.name }}"></progress><span class="small muted">{{ d.count }}</span></td></tr>
-    {% else %}<tr><td class="muted">No websites recorded yet.</td></tr>{% endfor %}
-    </tbody></table>
+      <li class="row-item">
+        <div class="row-main"><div class="row-title">{{ d.name }}</div>
+          <progress value="{{ d.count }}" max="{{ r.top_domains[0].count or 1 }}" aria-label="{{ d.name }}"></progress></div>
+        <div class="row-end"><span class="small muted">{{ d.count }} lượt</span></div>
+      </li>
+    {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Chưa ghi nhận website nào.</p>{% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="b-title">
+    <h2 id="b-title">Đã chặn</h2>
+    <p><span class="stat">{{ r.blocks.total }}</span> lượt chặn ({{ r.blocks.apps }} ứng dụng, {{ r.blocks.domains }} website)</p>
+    {% if r.blocks.top %}
+    <ul class="row-list">
+    {% for b in r.blocks.top %}
+      <li class="row-item"><div class="row-main"><div class="row-title">{{ b.name }}</div><div class="row-sub">{{ "ứng dụng" if b.kind == "blocked_app" else "website" }}</div></div>
+        <div class="row-end">{{ b.count }}&times;</div></li>
+    {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Chưa có gì bị chặn.</p>{% endif %}
   </section>
 </div>
 
-<section class="card" aria-labelledby="b-title">
-  <h2 id="b-title">Blocks</h2>
-  <p><span class="stat">{{ r.blocks.total }}</span> blocked ({{ r.blocks.apps }} apps, {{ r.blocks.domains }} websites)</p>
-  <table><tbody>
-  {% for b in r.blocks.top %}<tr><td>{{ b.name }}</td><td class="muted small">{{ "app" if b.kind == "blocked_app" else "website" }}</td><td>{{ b.count }}&times;</td></tr>
-  {% else %}<tr><td class="muted">Nothing was blocked.</td></tr>{% endfor %}
-  </tbody></table>
-</section>
-
 <section class="card" aria-labelledby="q-title">
-  <h2 id="q-title">Requests from {{ child.name }}</h2>
-  <div class="table-wrap"><table>
-    <thead><tr><th>When</th><th>Request</th><th>Status</th></tr></thead>
+  <h2 id="q-title">Yêu cầu từ Bé {{ child.name }}</h2>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Thời điểm</th><th>Yêu cầu</th><th>Trạng thái</th></tr></thead>
     <tbody>
     {% for q in requests %}
-      <tr><td class="small">{{ q.created_at|dt }}</td>
-          <td>{% if q.kind == "more_time" %}More time{% else %}Unblock {{ q.subject }}{% endif %}</td>
-          <td><span class="badge {{ 'ok' if q.status == 'approved' else ('bad' if q.status == 'denied' else 'warn') }}">{{ q.status }}</span>{% if q.reply %} <span class="small muted">"{{ q.reply }}"</span>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="3" class="muted">No requests.</td></tr>{% endfor %}
+      <tr><td data-label="Thời điểm" class="small">{{ q.created_at|dt }}</td>
+          <td data-label="Yêu cầu">{% if q.kind == "more_time" %}Xin thêm giờ{% else %}Xin mở chặn {{ q.subject }}{% endif %}</td>
+          <td data-label="Trạng thái"><span class="status-pill {{ 'is-open' if q.status == 'approved' else ('is-blocked' if q.status == 'denied' else 'is-low') }}">{{ q.status|request_status_vi }}</span>{% if q.reply %} <span class="small muted">&ldquo;{{ q.reply }}&rdquo;</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Chưa có yêu cầu nào.</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>

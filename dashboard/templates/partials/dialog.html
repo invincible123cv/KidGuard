@@ -1,0 +1,8 @@
+{# Native <dialog>. Open with <button type="button" class="js-only" data-dialog-open="ID">; close buttons use data-dialog-close.
+   Esc closes it natively. Usage: {% call dialog("ask-time", "Xin thêm giờ") %} ...form... {% endcall %} #}
+{% macro dialog(id, title) %}
+<dialog id="{{ id }}" aria-labelledby="{{ id }}-title">
+  <h2 id="{{ id }}-title">{{ title }}</h2>
+  {{ caller() }}
+</dialog>
+{% endmacro %}

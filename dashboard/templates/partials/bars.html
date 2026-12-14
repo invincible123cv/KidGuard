@@ -1,0 +1,21 @@
+{# Weekly screen-time chart: items = [{day: "YYYY-MM-DD", seconds}] (usually the last 7 days). Weekend bars use --weekend.
+   Labels: minutes above each bar, weekday (T2..CN) below. Inline SVG, no style=. #}
+{% macro week_bars(items, title="Thời gian dùng máy trong tuần") %}
+{% set n = items|length %}
+{% set maxv = (items|map(attribute="seconds")|max) or 1 %}
+{% set slot = (400 / (n or 1)) %}
+{% set bw = [slot * 0.5, 14]|max %}
+<svg class="chart" viewBox="0 0 420 190" role="img" aria-label="{{ title }}">
+  <title>{{ title }}</title>
+  <line class="base" x1="10" y1="150" x2="410" y2="150"></line>
+  {% for it in items %}
+    {% set h = ((it.seconds / maxv) * 112)|round|int %}
+    {% set cx = 10 + slot * loop.index0 + slot / 2 %}
+    <rect class="bar{{ ' weekend' if it.day|is_weekend }}" x="{{ '%.1f'|format(cx - bw / 2) }}" y="{{ 150 - h }}" width="{{ '%.1f'|format(bw) }}" height="{{ h }}" rx="7">
+      <title>{{ it.day|weekday_vi }} {{ it.day|day_short }}: {{ it.seconds|duration }}</title>
+    </rect>
+    <text class="val" x="{{ '%.1f'|format(cx) }}" y="{{ 144 - h }}" text-anchor="middle">{{ (it.seconds // 60) }}p</text>
+    <text class="axis" x="{{ '%.1f'|format(cx) }}" y="172" text-anchor="middle">{{ it.day|weekday_vi }}</text>
+  {% endfor %}
+</svg>
+{% endmacro %}

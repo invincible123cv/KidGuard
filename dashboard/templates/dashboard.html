@@ -1,32 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Family - OpenGuard Kids{% endblock %}
+{% set nav_active = "family" %}
+{% block title %}Gia đình - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Your family</h1>
-{% if not cards %}<p class="card">No children yet. Add one below, then create a pairing code to connect their computer.</p>{% endif %}
+<div class="page-head"><h1>Gia đình của bạn</h1><p>Chọn một bé để xem tổng quan, quy tắc và báo cáo.</p></div>
+{% if not cards %}<p class="card empty">Chưa có bé nào. Hãy thêm bé ở dưới, rồi tạo mã ghép nối để kết nối máy tính của con.</p>{% endif %}
 <div class="grid two">
 {% for c in cards %}
   <section class="card" aria-labelledby="c-{{ c.child.id }}">
-    <h2 id="c-{{ c.child.id }}"><a href="/children/{{ c.child.id }}">{{ c.child.name }}</a>{% if c.child.age %} <span class="muted small">age {{ c.child.age }}</span>{% endif %}</h2>
-    <p>{{ c.devices|length }} computer{{ "" if c.devices|length == 1 else "s" }}
-       {% if c.devices %}&middot; used today: <strong>{{ c.used|duration }}</strong>{% endif %}</p>
-    {% if c.pending %}<p><span class="badge warn">{{ c.pending }} request{{ "" if c.pending == 1 else "s" }} waiting</span></p>{% endif %}
+    <div class="row-item">
+      <span class="avatar" aria-hidden="true">{{ c.child.name|initials }}</span>
+      <div class="row-main">
+        <h2 id="c-{{ c.child.id }}"><a href="/children/{{ c.child.id }}">Bé {{ c.child.name }}</a></h2>
+        <div class="row-sub">{% if c.child.age %}{{ c.child.age }} tuổi &middot; {% endif %}{{ c.devices|length }} máy tính{% if c.devices %} &middot; hôm nay đã dùng <strong>{{ c.used|duration }}</strong>{% endif %}</div>
+      </div>
+    </div>
+    {% if c.pending %}<p><span class="status-pill is-low">{{ c.pending }} yêu cầu đang chờ</span></p>{% endif %}
     <div class="actions">
-      <a class="button" href="/children/{{ c.child.id }}">Open</a>
-      <a class="button secondary" href="/children/{{ c.child.id }}/reports">Reports</a>
+      <a class="button" href="/children/{{ c.child.id }}">Mở</a>
+      <a class="button secondary" href="/children/{{ c.child.id }}/reports">Báo cáo</a>
     </div>
   </section>
 {% endfor %}
 </div>
 <section class="card">
-  <h2>Add a child</h2>
+  <h2>Thêm bé</h2>
   <form method="post" action="/children">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="name">Name</label>
+    <label for="name">Tên</label>
     <input id="name" name="name" type="text" maxlength="60" required>
-    <label for="age">Age <span class="muted small">(optional, 3-17)</span></label>
+    <label for="age">Tuổi <span class="muted small">(không bắt buộc, từ 3 đến 17)</span></label>
     <input id="age" name="age" type="number" min="3" max="17">
-    <p class="small muted">New children start with a safe default rule set that you can change. Only a name and age are stored.</p>
-    <p><button type="submit">Add child</button></p>
+    <p class="small muted">Bé mới bắt đầu với bộ quy tắc mặc định an toàn mà bạn có thể thay đổi. Chỉ tên và tuổi được lưu.</p>
+    <p><button type="submit">Thêm bé</button></p>
   </form>
 </section>
 {% endblock %}

@@ -1,15 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Requests - OpenGuard Kids{% endblock %}
+{% set nav_active = "requests" %}
+{% block title %}Yêu cầu - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>{{ child.name }}: requests</h1>
-<p><a href="/children/{{ child.id }}">&larr; Back</a></p>
+<div class="page-head">
+  <h1>Yêu cầu từ con</h1>
+  <p>Con có thể xin thêm giờ hoặc xin mở chặn một website. Bạn duyệt hoặc từ chối &mdash; đây là quyết định của bạn.{% if account.role == "child_view" %} <a href="/child">&larr; Quay lại</a>{% endif %}</p>
+</div>
 <section class="card">
-  <div class="table-wrap"><table>
-    <thead><tr><th>When</th><th>Request</th><th>Answer</th></tr></thead>
-    <tbody>
-    {% for r in requests %}{% include "partials/request_row.html" %}
-    {% else %}<tr><td colspan="3" class="muted">No requests yet.</td></tr>{% endfor %}
-    </tbody>
-  </table></div>
+  {% if requests %}
+  <ul class="row-list">{% for r in requests %}{% include "partials/request_row.html" %}{% endfor %}</ul>
+  {% else %}<p class="empty">Chưa có yêu cầu nào.</p>{% endif %}
 </section>
 {% endblock %}

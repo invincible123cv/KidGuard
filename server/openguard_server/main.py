@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, filters
+from . import __version__, filters, web_text
 from .config import Settings
 from .db import init_db, make_engine, make_session_factory
 from .errors import ApiError
@@ -109,7 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return RedirectResponse("/login", status_code=303)
         pair = getattr(request.state, "web_session", None)
         return app.state.templates.TemplateResponse(
-            request, "error.html", {"status": status, "detail": detail if isinstance(detail, str) else "Something went wrong.",
+            request, "error.html", {"status": status, "detail": web_text.error_vi(status, detail),
                                     "account": getattr(request.state, "account", None),
                                     "csrf_token": pair.csrf_token if pair else "", "flash": None},
             status_code=status, headers=headers)

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% set nav_active = "remote" %}
 {% block title %}Kết nối máy tính - OpenGuard Kids{% endblock %}
 {% block content %}
-<h1>Kết nối máy tính của {{ child.name }}</h1>
+<div class="page-head"><h1>Kết nối máy tính của Bé {{ child.name }}</h1></div>
 <section class="card">
   {% if pin %}
   <p>Làm theo 3 bước dưới đây trên <strong>máy tính của {{ child.name }}</strong>. Không cần biết lập trình.</p>
@@ -15,8 +16,8 @@
   <h2>Bước 3. Dán mã kết nối</h2>
   <p>Bộ cài sẽ hỏi mã kết nối. Hãy sao chép chuỗi dưới đây (bấm vào ô, nhấn <span class="mono">Ctrl+A</span> rồi <span class="mono">Ctrl+C</span>) và dán vào bộ cài. Sau đó chọn tài khoản Windows của {{ child.name }}.</p>
   <textarea class="mono" readonly rows="3" cols="80" aria-label="Mã kết nối">{{ connect_code }}</textarea>
-  <p class="small muted">Mã này chỉ dùng <strong>một lần</strong> và hết hạn lúc {{ expires|dt }} (sau 10 phút). Nếu quá hạn hoặc cài chưa xong, hãy quay lại và bấm tạo mã mới.</p>
-  <p class="small muted">Mã ghép đôi (8 ký tự) nằm trong chuỗi trên: <span class="code" aria-label="Mã ghép đôi">{{ code }}</span></p>
+  <p class="small muted">Mã này chỉ dùng được <strong>một lần</strong> và hết hạn lúc {{ expires|dt }} (10 phút). Nếu quá hạn hoặc cài chưa xong, hãy quay lại và tạo mã mới.</p>
+  <p class="small muted">Mã ghép nối (8 ký tự) nằm trong chuỗi trên: <span class="code" aria-label="Mã ghép nối">{{ code }}</span></p>
 
   {% if is_local %}
   <p class="error">Bạn đang mở trang này bằng địa chỉ <span class="mono">{{ server_url }}</span>, nên mã chỉ dùng được trên <strong>chính máy này</strong>. Nếu máy của {{ child.name }} là máy khác, hãy mở bảng điều khiển bằng địa chỉ của máy chủ (ví dụ <span class="mono">https://192.168.1.5:8443</span>) rồi tạo mã lại.</p>
@@ -25,11 +26,11 @@
   {% endif %}
 
   <h2>Trước khi cài</h2>
-  <p>Hãy nói với {{ child.name }} về chương trình này. Việc cài đặt là sự đồng ý của bạn rằng máy tính này được quản lý. Khi máy khởi động, {{ child.name }} sẽ thấy biểu tượng cái khiên và một thông báo, và có thể xem mọi dữ liệu được ghi lại. <strong>Không có chế độ ẩn.</strong></p>
+  <p>Hãy nói với {{ child.name }} về chương trình này. Việc cài đặt là sự đồng ý của bạn rằng máy tính này được quản lý. Khi máy khởi động, {{ child.name }} sẽ thấy biểu tượng khiên và một thông báo, và có thể xem mọi dữ liệu được ghi lại. <strong>Không có chế độ ẩn.</strong></p>
 
   <details>
     <summary class="small">Dành cho người dùng nâng cao (cài bằng dòng lệnh)</summary>
-    <p class="small muted">Trong PowerShell <strong>chạy bằng quyền Administrator</strong>, tại thư mục <span class="mono">OpenGuardKids-Agent</span>. Thay <span class="mono">kid1</span> bằng tài khoản Windows <strong>không phải admin</strong> của {{ child.name }}:</p>
+    <p class="small muted">Trong PowerShell <strong>quyền quản trị</strong>, tại thư mục <span class="mono">OpenGuardKids-Agent</span>. Thay <span class="mono">kid1</span> bằng tài khoản Windows <strong>thường (không phải quản trị)</strong> của {{ child.name }}:</p>
     <textarea class="mono" readonly rows="3" cols="100" aria-label="Lệnh cài đặt">Set-ExecutionPolicy -Scope Process Bypass -Force
 .\scripts\install_service.ps1 -ChildUser kid1 -Server {{ server_url }} -Code "{{ code }}" -ServerPin "{{ pin }}"</textarea>
     <p class="small muted">Cài từ thư mục dự án (cần Python và Internet): <span class="mono">.\install_service.ps1 -ChildUser kid1 -Server {{ server_url }} -Code {{ code }} -ServerPin {{ pin }} -ScriptMode</span></p>
@@ -37,6 +38,6 @@
   {% else %}
   <p class="error">Máy chủ đang chạy không có chứng chỉ TLS nên chưa tạo được mã kết nối. Hãy chạy <span class="mono">python tools/gen_certs.py</span> rồi khởi động lại máy chủ.</p>
   {% endif %}
-  <p><a class="button secondary" href="/children/{{ child.id }}">Quay lại</a></p>
+  <p><a class="button secondary" href="/children/{{ child.id }}#remote">Quay lại</a></p>
 </section>
 {% endblock %}

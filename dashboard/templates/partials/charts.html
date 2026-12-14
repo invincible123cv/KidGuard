@@ -1,18 +1,19 @@
-{# Inline-SVG bar chart: items = [{day|week, seconds}]. No inline styles (CSP). #}
-{% macro bars(items, label_key="day", title="Screen time") %}
+{# Generic inline-SVG bar chart for any range (7-90 days, weeks): items = [{day|week, seconds}]. No inline styles (CSP).
+   The 7-day weekday chart with minute labels is partials/bars.html. #}
+{% macro bars(items, label_key="day", title="Thời gian dùng máy") %}
 {% set n = items|length %}
 {% set maxv = (items|map(attribute="seconds")|max) or 1 %}
 {% set bw = (620 / (n or 1))|int %}
 {% set step = 1 if n <= 8 else (2 if n <= 16 else (5 if n <= 35 else 15)) %}
-<svg class="chart" viewBox="0 0 640 160" role="img" aria-label="{{ title }} per {{ label_key }}">
+<svg class="chart" viewBox="0 0 640 160" role="img" aria-label="{{ title }} theo {{ 'ngày' if label_key == 'day' else 'tuần' }}">
   <line class="base" x1="10" y1="130" x2="630" y2="130"></line>
   {% for it in items %}
     {% set h = ((it.seconds / maxv) * 110)|round|int %}
-    <rect class="bar" x="{{ 10 + loop.index0 * bw + 2 }}" y="{{ 130 - h }}" width="{{ [bw - 4, 2]|max }}" height="{{ h }}" rx="2">
-      <title>{{ it[label_key] }}: {{ it.seconds|duration }}</title>
+    <rect class="bar{{ ' weekend' if label_key == 'day' and it.day|is_weekend }}" x="{{ 10 + loop.index0 * bw + 2 }}" y="{{ 130 - h }}" width="{{ [bw - 4, 2]|max }}" height="{{ h }}" rx="3">
+      <title>{{ it.day|day_short if label_key == "day" else it[label_key] }}: {{ it.seconds|duration }}</title>
     </rect>
     {% if loop.index0 % step == 0 %}
-    <text class="axis" x="{{ 10 + loop.index0 * bw + 2 }}" y="148">{{ it[label_key][5:] if label_key == "day" else it[label_key] }}</text>
+    <text class="axis" x="{{ 10 + loop.index0 * bw + 2 }}" y="148">{{ it.day|day_short if label_key == "day" else it[label_key] }}</text>
     {% endif %}
   {% endfor %}
 </svg>
